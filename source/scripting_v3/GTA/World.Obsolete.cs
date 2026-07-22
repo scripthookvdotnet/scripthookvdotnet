@@ -592,5 +592,49 @@ namespace GTA
 
             return handle == 0 ? null : new Pickup(handle);
         }
+
+        /// <summary>
+        /// Gets or sets the previous weather.
+        /// </summary>
+        /// <remarks>
+        /// The previous weather.
+        /// </remarks>
+        [Obsolete("Use World.PreviousWeather for reading instead, for writing use World.SetWeatherTypeNow.")]
+        public static Weather Weather
+        {
+            get
+            {
+                for (int i = 0; i < WeatherHelpers.s_weatherCount; i++)
+                {
+                    if (Function.Call<uint>(Hash.GET_PREV_WEATHER_TYPE_HASH_NAME) == WeatherHelpers.GetNameHash(i))
+                    {
+                        return (Weather)i;
+                    }
+                }
+
+                return Weather.Unknown;
+            }
+            set
+            {
+                if (Enum.IsDefined(typeof(Weather), value) && value != Weather.Unknown)
+                {
+                    Function.Call(Hash.SET_WEATHER_TYPE_NOW, WeatherHelpers.GetInternalName(value));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Transitions to weather.
+        /// </summary>
+        /// <param name="weather">The weather.</param>
+        /// <param name="duration">The duration in seconds for the weather to persist.</param>
+        [Obsolete("Use World.SetPersistentWeatherTypeNow(Weather) instead.")]
+        public static void TransitionToWeather(Weather weather, float duration)
+        {
+            if (Enum.IsDefined(typeof(Weather), weather) && weather != Weather.Unknown)
+            {
+                Function.Call(Hash.SET_WEATHER_TYPE_OVERTIME_PERSIST, WeatherHelpers.GetInternalName(weather), duration);
+            }
+        }
     }
 }
