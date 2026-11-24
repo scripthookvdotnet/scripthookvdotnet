@@ -40,7 +40,7 @@ namespace SHVDN
                 if (keydown && AreAllKeysPressed(Ini.ReloadKeyBinding))
                 {
                     // Force a reload
-                    InbuildCommands.Reload();
+                    BuiltInCommands.Reload();
                     return;
                 }
 
