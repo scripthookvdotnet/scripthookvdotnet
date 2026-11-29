@@ -126,63 +126,30 @@ namespace SHVDN
 
             while (currentPos < str.Length)
             {
-                int codePointSize = 0;
-
-                // Calculate the UTF-8 code point size of the current character
+                // Calculate the UTF-8 code point size of the current character. A surrogate pair is one code point
+                // and must never be split; a lone surrogate is encoded as U+FFFD, which takes 3 bytes.
                 char chr = str[currentPos];
-                if (chr < 0x80)
-                {
-                    codePointSize = 1;
-                }
-                else if (chr < 0x800)
-                {
-                    codePointSize = 2;
-                }
-                else if (chr < 0x10000)
-                {
-                    codePointSize = 3;
-                }
-                else
-                {
-                    #region Surrogate check
-                    const int lowSurrogateStart = 0xD800;
-                    const int highSurrogateStart = 0xD800;
-
-                    int temp1 = (int)chr - highSurrogateStart;
-                    if (temp1 >= 0 && temp1 <= 0x7ff)
-                    {
-                        // Found a high surrogate
-                        if (currentPos < str.Length - 1)
-                        {
-                            int temp2 = str[currentPos + 1] - lowSurrogateStart;
-                            if (temp2 >= 0 && temp2 <= 0x3ff)
-                            {
-                                // Found a low surrogate
-                                codePointSize = 4;
-                            }
-                        }
-                    }
-                    #endregion
-                }
+                bool isSurrogatePair = char.IsSurrogatePair(str, currentPos);
+                int codePointSize = isSurrogatePair ? 4 : chr < 0x80 ? 1 : chr < 0x800 ? 2 : 3;
 
                 if (currentUtf8StrLength + codePointSize > maxLengthUtf8)
                 {
+                    // Flushing an empty chunk would never advance, so the loop would never end
+                    if (currentUtf8StrLength == 0)
+                    {
+                        throw new ArgumentOutOfRangeException(nameof(maxLengthUtf8),
+                            $"{maxLengthUtf8} bytes cannot fit a {codePointSize}-byte character.");
+                    }
+
                     action(str.Substring(startPos, currentPos - startPos));
 
                     startPos = currentPos;
                     currentUtf8StrLength = 0;
-                }
-                else
-                {
-                    currentPos++;
-                    currentUtf8StrLength += codePointSize;
+                    continue;
                 }
 
-                // Additional increment is needed for surrogate
-                if (codePointSize == 4)
-                {
-                    currentPos++;
-                }
+                currentPos += isSurrogatePair ? 2 : 1;
+                currentUtf8StrLength += codePointSize;
             }
 
             if (startPos == 0)
