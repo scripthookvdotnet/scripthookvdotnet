@@ -2150,16 +2150,28 @@ namespace SHVDN
                 if (gameVersion >= 40)
                 {
                     address = MemScanner.FindPatternBmh("\x4C\x8B\x81\x28\x01\x00\x00\x0F\x29\x70\xE8\x0F\x29\x78\xD8", "xxxxxxxxxxxxxxx");
-                    s_punctureVehicleTireNewFunc = (delegate* unmanaged[Stdcall]<IntPtr, ulong, float, ulong, ulong, int, byte, bool, void>)new IntPtr((long)(address - 0x10));
+                    if (address != null)
+                    {
+                        s_punctureVehicleTireNewFunc = (delegate* unmanaged[Stdcall]<IntPtr, ulong, float, ulong, ulong, int, byte, bool, void>)new IntPtr((long)(address - 0x10));
+                    }
                     address = MemScanner.FindPatternBmh("\x48\x83\xEC\x50\x48\x8B\x81\x00\x00\x00\x00\x48\x8B\x00\xF6\x80", "xxxxxxx????xx?xx");
-                    s_burstVehicleTireOnRimNewFunc = (delegate* unmanaged[Stdcall]<IntPtr, void>)new IntPtr((long)(address - 0xB));
+                    if (address != null)
+                    {
+                        s_burstVehicleTireOnRimNewFunc = (delegate* unmanaged[Stdcall]<IntPtr, void>)new IntPtr((long)(address - 0xB));
+                    }
                 }
                 else
                 {
                     address = MemScanner.FindPatternBmh("\x41\xF6\x81\x00\x00\x00\x00\x20\x0F\x29\x70\xE8\x0F\x29\x78\xD8\x49\x8B\xF9", "xxx????xxxxxxxxxxxx");
-                    s_punctureVehicleTireOldFunc = (delegate* unmanaged[Stdcall]<IntPtr, ulong, float, IntPtr, ulong, ulong, int, byte, bool, void>)new IntPtr((long)(address - 0x14));
+                    if (address != null)
+                    {
+                        s_punctureVehicleTireOldFunc = (delegate* unmanaged[Stdcall]<IntPtr, ulong, float, IntPtr, ulong, ulong, int, byte, bool, void>)new IntPtr((long)(address - 0x14));
+                    }
                     address = MemScanner.FindPatternBmh("\x48\x83\xEC\x50\xF6\x82\x00\x00\x00\x00\x20\x48\x8B\xF2\x48\x8B\xE9", "xxxxxx????xxxxxxx");
-                    s_burstVehicleTireOnRimOldFunc = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, void>)new IntPtr((long)(address - 0x10));
+                    if (address != null)
+                    {
+                        s_burstVehicleTireOnRimOldFunc = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, void>)new IntPtr((long)(address - 0x10));
+                    }
                 }
 
                 // The values for special flight mode (e.g. Deluxo) are present only in b1290 or later versions
@@ -2464,8 +2476,15 @@ namespace SHVDN
                     int outValInt;
                     float outValFloat;
 
+                    // A pattern scan may have failed (e.g. after a game update), and calling a null pointer crashes the game
                     if (VehicleWheelHasVehiclePtr())
                     {
+                        if (s_punctureVehicleTireNewFunc == null
+                            || (_burstWheelCompletely && s_burstVehicleTireOnRimNewFunc == null))
+                        {
+                            return;
+                        }
+
                         s_punctureVehicleTireNewFunc(_wheelAddress, 0, _damage, (ulong)&outValInt, (ulong)&outValFloat, 3, 0, true);
                         if (_burstWheelCompletely)
                         {
@@ -2474,6 +2493,12 @@ namespace SHVDN
                     }
                     else
                     {
+                        if (s_punctureVehicleTireOldFunc == null
+                            || (_burstWheelCompletely && s_burstVehicleTireOnRimOldFunc == null))
+                        {
+                            return;
+                        }
+
                         s_punctureVehicleTireOldFunc(_wheelAddress, 0, _damage, _vehicleAddress, (ulong)&outValInt, (ulong)&outValFloat, 3, 0, true);
                         if (_burstWheelCompletely)
                         {
