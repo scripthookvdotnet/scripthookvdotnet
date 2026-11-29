@@ -8,7 +8,7 @@ using System.IO;
 namespace SHVDN
 {
     // Console expressions inherit these static commands for unqualified calls such as Help().
-    public abstract class InbuildCommands
+    public abstract class BuiltInCommands
     {
         [ConsoleCommand("Print the default help")]
         public static void Help()

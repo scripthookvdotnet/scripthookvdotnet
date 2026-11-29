@@ -112,7 +112,7 @@ namespace SHVDN
                 domain.AppDomain.DoCallBack(new CrossAppDomainDelegate(AssignConsoleFromDomain));
 
                 // Add default console commands
-                console.RegisterCommands(typeof(InbuildCommands));
+                console.RegisterCommands(typeof(BuiltInCommands));
             }
             catch (Exception ex)
             {
