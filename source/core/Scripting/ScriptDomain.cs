@@ -1222,7 +1222,8 @@ namespace SHVDN
                 {
                     var assemblyName = AssemblyName.GetAssemblyName(assemblyFiles[i]);
 
-                    if (!assemblyName.Name.StartsWith("ScriptHookVDotNet", StringComparison.OrdinalIgnoreCase))
+                    // Match only SHVDN's own assembly names, so libraries like "ScriptHookVDotNetUtils" are not deleted
+                    if (!Regex.IsMatch(assemblyName.Name, @"^ScriptHookVDotNet\d?$", RegexOptions.IgnoreCase))
                     {
                         i++;
                         continue;
