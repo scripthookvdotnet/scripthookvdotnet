@@ -155,7 +155,9 @@ namespace SHVDN
             {
                 string keyStr = inputSubstrings[i].Trim();
 
-                if (Enum.TryParse(keyStr, true, out Keys parsedKey))
+                // `Keyboard.AreAllKeysPressed` indexes a 256-slot array, so reject numbers and combined flags above 255
+                if (Enum.TryParse(keyStr, true, out Keys parsedKey)
+                    && ((uint)parsedKey <= 255 || parsedKey is Keys.Shift or Keys.Control or Keys.Alt))
                 {
                     resultKeyBinding.Add(parsedKey);
                 }
