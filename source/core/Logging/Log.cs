@@ -4,8 +4,10 @@
 //
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 
 namespace SHVDN
 {
@@ -32,11 +34,17 @@ namespace SHVDN
             public bool SuppressLogToFile { get; init; }
         }
 
+        private static readonly ConcurrentQueue<LogMessageInfo> s_pendingMessageQueue = new();
+
+        private static List<LogMessageInfo> s_pendingConsoleMessages = new();
+
+        private static Thread s_dedicatedThread;
+
+        private static readonly AutoResetEvent s_threadSignal = new(false);
+
         private static string FilePath => Path.ChangeExtension(typeof(ScriptDomain).Assembly.Location, ".log");
 
         internal static string FileName => Path.GetFileName(FilePath);
-
-        private static List<LogMessageInfo> s_pendingConsoleMessages = new();
 
         public static void Init()
         {
@@ -54,25 +62,19 @@ namespace SHVDN
             {
                 // Ignore exceptions
             }
+
+            s_dedicatedThread = new(Thread_Main) { IsBackground = true };
+            s_dedicatedThread.Start();
         }
 
         public static void Message(Level level, params string[] message)
-        {
-            WriteToFile(level, message);
-            WriteToConsole(level, message);
-        }
+            => Message(level, default(Options), message);
 
         public static void Message(Level level, Options opt, params string[] message)
         {
-            if (!opt.SuppressLogToFile)
-            {
-                WriteToFile(level, message);
-            }
+            s_pendingMessageQueue.Enqueue(new LogMessageInfo(level, opt, message));
 
-            if (!opt.SuppressLogToConsole)
-            {
-                WriteToConsole(level, message);
-            }
+            Notify();
         }
 
         /// <summary>
@@ -91,10 +93,48 @@ namespace SHVDN
 
             foreach (LogMessageInfo pendingMsg in s_pendingConsoleMessages)
             {
-                console.Print(pendingMsg.Level, pendingMsg.Message);
+                console.Print(pendingMsg.Level, string.Concat(pendingMsg.Message));
             }
 
             s_pendingConsoleMessages.Clear();
+        }
+
+        /// <summary>
+        /// The main method of the dedicated logger thread.
+        /// </summary>
+        private static void Thread_Main()
+        {
+            while (true)
+            {
+                try
+                {
+                    Thread_OnTick();
+                }
+                finally
+                {
+                    // Wait for message notification
+                    s_threadSignal.WaitOne();
+                }
+            }
+        }
+
+        /// <summary>
+        /// The tick method of the dedicated logger thread.
+        /// </summary>
+        private static void Thread_OnTick()
+        {
+            while(s_pendingMessageQueue.TryDequeue(out LogMessageInfo msg))
+            {
+                if (!msg.Options.SuppressLogToFile)
+                {
+                    WriteToFile(msg.Level, msg.Message);
+                }
+
+                if (!msg.Options.SuppressLogToConsole)
+                {
+                    WriteToConsole(msg.Level, msg.Message);
+                }
+            }
         }
 
         private static void WriteToFile(Level level, params string[] message)
@@ -149,11 +189,24 @@ namespace SHVDN
 
             if (console == null)
             {
-                s_pendingConsoleMessages.Add(new LogMessageInfo(level, string.Concat(message)));
+                s_pendingConsoleMessages.Add(new LogMessageInfo(level, message));
                 return;
             }
 
             console.Print(level, string.Join(string.Empty, message));
+        }
+
+
+        /// <summary>
+        /// Notifies the dedicated worker thread that a new message was added to the queue.
+        /// </summary>
+        /// <remarks>
+        /// Also ensures that the dedicated logger thread exists and is running.
+        /// </remarks>
+        private static void Notify()
+        {
+            // Tell our logger thread to wake again.
+            s_threadSignal?.Set();
         }
     }
 }
