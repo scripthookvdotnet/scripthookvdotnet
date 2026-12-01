@@ -216,7 +216,7 @@ namespace SHVDN
         /// Writes a given message to the console.
         /// </summary>
         /// <remarks>
-        /// Messages with <see cref="Level.Debug"/> and <see cref="Level.Info"/> severity will not be send.
+        /// Messages with <see cref="Level.Debug"/> and <see cref="Level.Info"/> severity will only be send in debug builds.
         /// </remarks>
         /// <param name="level">The severity.</param>
         /// <param name="message">The message.</param>
@@ -224,10 +224,12 @@ namespace SHVDN
         {
             var console = AppDomain.CurrentDomain.GetData("Console") as Console;
 
+#if !DEBUG
             if (level == Level.Debug || level == Level.Info)
             {
                 return;
             }
+#endif
 
             if (console == null)
             {
