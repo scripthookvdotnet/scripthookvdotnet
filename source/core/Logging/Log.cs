@@ -11,8 +11,14 @@ using System.Threading;
 
 namespace SHVDN
 {
+    /// <summary>
+    /// Represents the default logger of SHVDN, messages will be dispatched to both the console and the log file.
+    /// </summary>
     public static class Log
     {
+        /// <summary>
+        /// Indicates the severity of a log.
+        /// </summary>
         public enum Level
         {
             Error,
@@ -21,6 +27,9 @@ namespace SHVDN
             Debug,
         }
 
+        /// <summary>
+        /// Represents options for a log.
+        /// </summary>
         public readonly struct Options
         {
             /// <summary>
@@ -42,10 +51,19 @@ namespace SHVDN
 
         private static readonly AutoResetEvent s_threadSignal = new(false);
 
+        /// <summary>
+        /// Gest the file path of the log file.
+        /// </summary>
         private static string FilePath => Path.ChangeExtension(typeof(ScriptDomain).Assembly.Location, ".log");
 
+        /// <summary>
+        /// Gets the file name of the log file.
+        /// </summary>
         internal static string FileName => Path.GetFileName(FilePath);
 
+        /// <summary>
+        /// Initializes the logger.
+        /// </summary>
         public static void Init()
         {
             string versionStr = "v" + typeof(ScriptHookVDotNet).Assembly.GetName().Version.ToString(4 /*  major.minor.build.revision */ );
@@ -67,9 +85,20 @@ namespace SHVDN
             s_dedicatedThread.Start();
         }
 
+        /// <summary>
+        /// Sends a message to the log file and the console.
+        /// </summary>
+        /// <param name="level">The severity.</param>
+        /// <param name="message">The message</param>
         public static void Message(Level level, params string[] message)
             => Message(level, default(Options), message);
 
+        /// <summary>
+        /// Sends a message to the log file and the console.
+        /// </summary>
+        /// <param name="level">The severity.</param>
+        /// <param name="opt">The options.</param>
+        /// <param name="message">The message</param>
         public static void Message(Level level, Options opt, params string[] message)
         {
             s_pendingMessageQueue.Enqueue(new LogMessageInfo(level, opt, message));
@@ -137,6 +166,11 @@ namespace SHVDN
             }
         }
 
+        /// <summary>
+        /// Writes a given message to the log file.
+        /// </summary>
+        /// <param name="level">The severity.</param>
+        /// <param name="message">The message.</param>
         private static void WriteToFile(Level level, params string[] message)
         {
             try
@@ -178,6 +212,14 @@ namespace SHVDN
             }
         }
 
+        /// <summary>
+        /// Writes a given message to the console.
+        /// </summary>
+        /// <remarks>
+        /// Messages with <see cref="Level.Debug"/> and <see cref="Level.Info"/> severity will not be send.
+        /// </remarks>
+        /// <param name="level">The severity.</param>
+        /// <param name="message">The message.</param>
         private static void WriteToConsole(Level level, params string[] message)
         {
             var console = AppDomain.CurrentDomain.GetData("Console") as Console;
