@@ -74,7 +74,7 @@ namespace SHVDN.Compiler
                 }
             }
 
-            Log.Message(Log.Level.Error, new Log.Options { ForceLogToConsole = true }, $"Failed to resolve '{path}' assembly path.");
+            Log.Message(Log.Level.Error, $"Failed to resolve '{path}' assembly path.");
 
             return string.Empty;
         }
