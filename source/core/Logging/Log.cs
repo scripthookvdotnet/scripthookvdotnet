@@ -29,9 +29,15 @@ namespace SHVDN
 
         public static void Init()
         {
+            string versionStr = "v" + typeof(ScriptHookVDotNet).Assembly.GetName().Version.ToString(4 /*  major.minor.build.revision */ );
+
+#if DEBUG
+            versionStr = "Developer Build";
+#endif
+
             try
             {
-                File.WriteAllText(FilePath, string.Empty);
+                File.WriteAllText(FilePath, $"--- Community Script Hook V .NET {versionStr} ---" + Environment.NewLine);
             }
             catch
             {
