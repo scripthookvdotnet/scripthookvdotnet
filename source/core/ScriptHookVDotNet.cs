@@ -60,7 +60,7 @@ namespace SHVDN
             }
 
             // Clear log from previous runs
-            Log.Clear();
+            Log.Init();
 
             // Load configuration
             Ini.Load(out List<LogMessageInfo> pendingLogMessageInfo);

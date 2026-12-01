@@ -27,7 +27,7 @@ namespace SHVDN
 
         internal static string FileName => Path.GetFileName(FilePath);
 
-        public static void Clear()
+        public static void Init()
         {
             try
             {
