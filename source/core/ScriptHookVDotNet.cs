@@ -63,7 +63,7 @@ namespace SHVDN
             Log.Init();
 
             // Load configuration
-            Ini.Load(out List<LogMessageInfo> pendingLogMessageInfo);
+            Ini.Load();
 
             // Create a separate script domain
             domain = ScriptDomain.Load(".", Ini.ScriptPath);
@@ -105,7 +105,8 @@ namespace SHVDN
                 console.Print(Log.Level.Info, $"~c~--- Community Script Hook V .NET {version} ---");
                 console.Print(Log.Level.Info, "~c~--- Type \"Help()\" to print an overview of available commands ---");
 
-                SendPendingMessagesToConsole(console, pendingLogMessageInfo);
+                // Tell our logger to send any pending messages to our console.
+                Log.SignalConsoleCreation(console);
 
                 // Update console pointer in script domain
                 domain.AppDomain.SetData("Console", console);
@@ -172,34 +173,6 @@ namespace SHVDN
             lock (s_variablesLockForScriptDomain)
             {
                 Console = (Console)AppDomain.CurrentDomain.GetData("Console");
-            }
-        }
-
-        internal static void AppendPendingMessageForConsole(List<LogMessageInfo> messageInfoBuffer, Log.Level level, string input)
-        {
-            messageInfoBuffer.Add(new LogMessageInfo(level, input));
-        }
-
-        private static void SendPendingMessagesToConsole(Console console, List<LogMessageInfo> pendingMessageInfo)
-        {
-            if (console == null)
-            {
-                return;
-            }
-
-            foreach (LogMessageInfo messageInfo in pendingMessageInfo)
-            {
-                // Don't use Log.WriteToConsole here, we want to make sure that log strings will print via
-                // the passed console instance
-                switch (messageInfo.Level)
-                {
-                    case Log.Level.Error:
-                        console.Print(Log.Level.Error, messageInfo.Message);
-                        break;
-                    case Log.Level.Warning:
-                        console.Print(Log.Level.Warning, messageInfo.Message);
-                        break;
-                }
             }
         }
     }

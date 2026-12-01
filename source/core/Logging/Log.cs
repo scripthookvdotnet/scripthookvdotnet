@@ -4,6 +4,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace SHVDN
@@ -20,11 +21,22 @@ namespace SHVDN
 
         public readonly struct Options
         {
+            /// <summary>
+            /// Gets or initiates a value that indicates whether the log should be written to the console.
+            /// </summary>
+            public bool SuppressLogToConsole { get; init; }
+
+            /// <summary>
+            /// Gets or initiates a value that indicates whether the log should be written to the log file.
+            /// </summary>
+            public bool SuppressLogToFile { get; init; }
         }
 
         private static string FilePath => Path.ChangeExtension(typeof(ScriptDomain).Assembly.Location, ".log");
 
         internal static string FileName => Path.GetFileName(FilePath);
+
+        private static List<LogMessageInfo> s_pendingConsoleMessages = new();
 
         public static void Init()
         {
@@ -52,11 +64,40 @@ namespace SHVDN
 
         public static void Message(Level level, Options opt, params string[] message)
         {
-            WriteToFile(level, message);
-            WriteToConsole(level, message);
+            if (!opt.SuppressLogToFile)
+            {
+                WriteToFile(level, message);
+            }
+
+            if (!opt.SuppressLogToConsole)
+            {
+                WriteToConsole(level, message);
+            }
         }
 
-        internal static void WriteToFile(Level level, params string[] message)
+        /// <summary>
+        /// Signals that a new instance of <see cref="Console"/> was created.
+        /// </summary>
+        /// <remarks>
+        /// The <paramref name="sender"/> must be a <see cref="Console"/> instance; otherwise it will be ignored.
+        /// </remarks>
+        /// <param name="sender">The console instance that was created.</param>
+        internal static void SignalConsoleCreation(object sender)
+        {
+            if (sender is not Console console)
+            {
+                return;
+            }
+
+            foreach (LogMessageInfo pendingMsg in s_pendingConsoleMessages)
+            {
+                console.Print(pendingMsg.Level, pendingMsg.Message);
+            }
+
+            s_pendingConsoleMessages.Clear();
+        }
+
+        private static void WriteToFile(Level level, params string[] message)
         {
             try
             {
@@ -97,17 +138,18 @@ namespace SHVDN
             }
         }
 
-        internal static void WriteToConsole(Level level, params string[] message)
+        private static void WriteToConsole(Level level, params string[] message)
         {
             var console = AppDomain.CurrentDomain.GetData("Console") as Console;
 
-            if (console == null)
+            if (level == Level.Debug || level == Level.Info)
             {
                 return;
             }
 
-            if(level == Level.Debug || level == Level.Info)
+            if (console == null)
             {
+                s_pendingConsoleMessages.Add(new LogMessageInfo(level, string.Concat(message)));
                 return;
             }
 
