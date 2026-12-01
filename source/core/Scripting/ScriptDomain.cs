@@ -181,14 +181,23 @@ namespace SHVDN
         {
             Log.Message(Log.Level.Debug, "Initializing NativeMemory members...");
 
-            // We have a lot of offset and function address data to initialize, so initialize them in parallel
-            // (except for path find data, which has a little amount of data)
-            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.PathFind).TypeHandle);
-            Parallel.Invoke(
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory).TypeHandle); },
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Vehicle).TypeHandle); },
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Ped).TypeHandle); }
-            );
+            try
+            {
+                // We have a lot of offset and function address data to initialize, so initialize them in parallel
+                // (except for path find data, which has a little amount of data)
+                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.PathFind).TypeHandle);
+                Parallel.Invoke(
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory).TypeHandle); },
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Vehicle).TypeHandle); },
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Ped).TypeHandle); }
+                );
+
+                Log.Message(Log.Level.Info, "Successfully initialized native memory members.");
+            }
+            catch (Exception ex)
+            {
+                Log.Message(Log.Level.Error, "Failed to initialize native memory members: ", ex.ToString());
+            }
         }
 
         /// <summary>
@@ -390,6 +399,8 @@ namespace SHVDN
             try
             {
                 AppDomain.Unload(domain.AppDomain);
+
+                Log.Message(Log.Level.Info, "Sucessfully unloaded script domain.");
             }
             catch (Exception ex)
             {

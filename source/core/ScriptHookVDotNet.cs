@@ -82,15 +82,8 @@ namespace SHVDN
             // Set functions for Thread Local Storage (TLS), so scripts can do tasks that need variables in the TLS of the main thread in their script thread
             domain.InitTlsStuffForTlsContextSwitch(getTlsContextFunc, setTlsContextFunc, gameThreadTlsContext, gameThreadId);
 
-            try
-            {
-                // Initialize and scan memory at a predictable point
-                domain.InitNativeMemoryMembers();
-            }
-            catch (Exception ex)
-            {
-                Log.Message(Log.Level.Error, "Failed to initialize native memory members: ", ex.ToString());
-            }
+            // Initialize and scan memory at a predictable point
+            domain.InitNativeMemoryMembers();
 
             try
             {
