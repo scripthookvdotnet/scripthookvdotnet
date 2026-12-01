@@ -35,6 +35,10 @@ namespace SHVDN
         public static uint ScriptTimeoutThreshold { get; private set; }
             = 5000;
 
+        private static string FilePath = Path.ChangeExtension(Assembly.GetExecutingAssembly().Location, ".ini");
+
+        private static string FileName => Path.GetFileName(FilePath);
+
         public static void Load()
         {
             try
@@ -43,6 +47,10 @@ namespace SHVDN
                 {
                     LoadInternal();
                 }
+            }
+            catch(FileNotFoundException ex)
+            {
+                Log.Message(Log.Level.Warning, FileName, " could not be found, falling back to default values.");
             }
             catch (Exception ex)
             {
