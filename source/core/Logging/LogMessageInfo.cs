@@ -5,7 +5,7 @@
 
 namespace SHVDN
 {
-    internal struct LogMessageInfo
+    internal readonly struct LogMessageInfo
     {
         public LogMessageInfo(Log.Level level, string[] message)
             : this(level, default(Log.Options), message)
@@ -19,10 +19,10 @@ namespace SHVDN
             Message = message;
         }
 
-        public Log.Level Level { get; set; }
+        public Log.Level Level { get; }
 
-        public Log.Options Options { get; set; }
+        public Log.Options Options { get; }
 
-        public string[] Message { get; set; }
+        public string[] Message { get; }
     }
 }
