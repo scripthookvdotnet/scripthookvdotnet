@@ -372,7 +372,7 @@ namespace GTA
         /// </param>
         public void ApplyBloodDamage(PedDamageZone zone, Vector2 position, PedBloodDamage bloodDamage, float rotation, float scale, int frameIndex = -1, float woundAge = 0.0f)
         {
-            Function.Call(Hash.APPLY_PED_BLOOD_SPECIFIC, Handle, (int)zone, position.X, position.Y, rotation, scale, frameIndex, woundAge);
+            Function.Call(Hash.APPLY_PED_BLOOD_SPECIFIC, Handle, (int)zone, position.X, position.Y, rotation, scale, frameIndex, woundAge, bloodDamage.ToInternalName());
         }
 
         public void ClearBloodDamage()
