@@ -1,4 +1,4 @@
-﻿<Project>
+<Project>
     <PropertyGroup>
       <BaseIntermediateOutputPath>..\..\intermediate\ScriptHookVDotNet2\</BaseIntermediateOutputPath>
     </PropertyGroup>
@@ -11,7 +11,7 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <Platforms>x64</Platforms>
-    <NoWarn>1591</NoWarn>
+    <NoWarn>0618;1591</NoWarn>
     <DebugType>full</DebugType>
     <ErrorReport>prompt</ErrorReport>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -60,7 +60,7 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\core\ScriptHookVDotNet.vcxproj" />
+    <ProjectReference Include="..\core\ScriptHookVDotNet.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />

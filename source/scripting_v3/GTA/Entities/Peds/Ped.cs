@@ -26,7 +26,7 @@ namespace GTA
         private PedMoveNetworkTaskInterface _moveNetworkInterface;
 
         // removes gang and animal ped models just like CREATE_RANDOM_PED does
-        private static readonly Func<Model, bool> s_defaultPredicateForCreateRandomPed = x => x.IsHumanPed && !x.IsGangPed;
+        private static readonly Func<Model, bool> s_defaultPredicateForCreateRandomPed = x => !x.IsAquaticPed && !x.IsFlyingPed;
         #endregion
 
         internal Ped(int handle) : base(handle)
@@ -78,14 +78,8 @@ namespace GTA
         /// <param name="predicate">
         /// <para>
         /// The method that determines whether a model should be considered when choosing a random model for
-        /// the <see cref="Ped"/>. If <see langword="null"/> is set, gangster and any animal models will not be chosen,
-        /// including animals that do not swim or fly. Note that <see cref="CreateRandom(GTA.Math.Vector3)"/> and
-        /// `<c>CREATE_RANDOM_PED</c>` can pick a gangster and an animal model that do not swim or fly.
-        /// </para>
-        /// <para>
-        /// The default model prohibition was to imitate how `<c>CREATE_RANDOM_PED</c>` pick a ped model, but it turned
-        /// out that the native does not filter out gang ped models or animal <see cref="Ped"/> models that do not swim
-        /// or fly after SHVDN v3.6.0 was released.
+        /// the <see cref="Ped"/>.
+        /// If <see langword="null"/>, aquatic and flying animal models will not be chosen.
         /// </para>
         /// </param>
         public static Ped CreateRandom(Vector3 position, float heading, Func<Model, bool> predicate = null)
@@ -204,7 +198,7 @@ namespace GTA
         /// </returns>
         public Ped CloneAlt(bool linkBlends = true, bool cloneCompressedDamage = true)
         {
-            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_463_1, nameof(Ped),
+            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b463_1, nameof(Ped),
                 nameof(CloneAlt));
 
             const bool RegisterAsNetworkObject = true;
@@ -248,7 +242,7 @@ namespace GTA
         /// </param>
         public void CloneToTargetAlt(Ped target, bool cloneCompressedDamage = true)
         {
-            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_463_1, nameof(Ped),
+            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b463_1, nameof(Ped),
                 nameof(CloneToTargetAlt));
 
             Function.Call(Hash.CLONE_PED_TO_TARGET_ALT, Handle, target, cloneCompressedDamage);
@@ -712,12 +706,30 @@ namespace GTA
 
         /// <summary>
         /// Gets or sets how much money this <see cref="Ped"/> is carrying.
-        /// The max value is 65535.
         /// </summary>
-        public int Money
+        public uint MoneyCarried
         {
-            get => Function.Call<int>(Hash.GET_PED_MONEY, Handle);
-            set => Function.Call(Hash.SET_PED_MONEY, Handle, value);
+            get
+            {
+                if (!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.Ped.MoneyCarriedOffset == 0)
+                {
+                    return 0;
+                }
+
+                return SHVDN.MemDataMarshal.ReadUInt32(address + SHVDN.NativeMemory.Ped.MoneyCarriedOffset);
+            }
+            set
+            {
+                if (!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.Ped.MoneyCarriedOffset == 0)
+                {
+                    return;
+                }
+
+                SHVDN.MemDataMarshal.WriteUInt32(address + SHVDN.NativeMemory.Ped.MoneyCarriedOffset, value);
+
+                // Set the same flag as SET_PED_MONEY does.
+                SetConfigFlag(PedConfigFlagToggles.MoneyHasBeenGivenByScript, true);
+            }
         }
 
         /// <summary>
@@ -920,6 +932,7 @@ namespace GTA
         /// </value>
         public bool KeepTaskWhenMarkedAsNoLongerNeeded
         {
+            get => GetConfigFlag(PedConfigFlagToggles.KeepTasksAfterCleanUp);
             set => Function.Call(Hash.SET_PED_KEEP_TASK, Handle, value);
         }
 
@@ -2214,6 +2227,7 @@ namespace GTA
         /// </summary>
         public bool DiesOnLowHealth
         {
+            get => GetConfigFlag(PedConfigFlagToggles.ForceDieIfInjured);
             set => Function.Call(Hash.SET_PED_DIES_WHEN_INJURED, Handle, value);
         }
 
@@ -2671,8 +2685,12 @@ namespace GTA
         #region Speeches
         // This region is for properties and methods that access an audSpeechAudioEntity instance
 
+        /// <summary>
+        /// Gets or sets a value that indicates whether this <see cref="Ped"/> can audibly react to pain.
+        /// </summary>
         public bool IsPainAudioEnabled
         {
+            get => !SHVDN.NativeMemory.Ped.GetIsPainAudioDisabled(MemoryAddress);
             set => Function.Call(Hash.DISABLE_PED_PAIN_AUDIO, Handle, !value);
         }
 
@@ -2682,7 +2700,14 @@ namespace GTA
 
         public bool IsAnySpeechPlaying => Function.Call<bool>(Hash.IS_ANY_SPEECH_PLAYING, Handle);
 
-        public bool IsAmbientSpeechEnabled => !Function.Call<bool>(Hash.IS_AMBIENT_SPEECH_DISABLED, Handle);
+        /// <summary>
+        /// Gets or sets a value that indicates whether this <see cref="Ped"/> can play ambient speech.
+        /// </summary>
+        public bool IsAmbientSpeechEnabled
+        {
+            get => !Function.Call<bool>(Hash.IS_AMBIENT_SPEECH_DISABLED, Handle);
+            set => SHVDN.NativeMemory.Ped.SetAmbientSpeechEnabled(MemoryAddress, value);
+        }
 
         public void PlayAmbientSpeech(string speechName, SpeechModifier modifier = SpeechModifier.Standard)
         {
@@ -2702,6 +2727,17 @@ namespace GTA
 
             Function.Call(Hash.PLAY_PED_AMBIENT_SPEECH_WITH_VOICE_NATIVE, Handle, speechName, voiceName, modifier.GetInternalName(), 0);
         }
+
+        public void PlayAmbientSpeech(string context, string voiceName, SpeechModifier modifier, int variation = 0)
+        {
+            if (modifier < 0 || (int)modifier >= SpeechModifierHelpers.s_modiferCount)
+            {
+                ThrowHelper.ThrowEnumArgumentOutOfRangeException(nameof(modifier));
+            }
+
+            SHVDN.NativeMemory.Ped.PlayAmbientSpeech(MemoryAddress, StringHash.AtPartialStringHash(context), StringHash.AtStringHash(voiceName), modifier.GetInternalName(), variation);
+        }
+
         /// <summary>
         /// Stops currently playing speech (pain, ambient, scripted, breathing).
         /// </summary>
@@ -2725,7 +2761,7 @@ namespace GTA
         {
             get
             {
-                if (Game.FileVersion >= ExeVersionConsts.v1_0_463_1)
+                if (Game.FileVersion >= ExeVersions.b463_1)
                 {
                     return Function.Call<uint>(Hash.GET_AMBIENT_VOICE_NAME_HASH, Handle);
                 }
@@ -2733,11 +2769,11 @@ namespace GTA
                 if (!TryGetMemoryAddress(out IntPtr address))
                     return 0;
 
-                return SHVDN.NativeMemory.GetAmbientVoiceNameHash(address);
+                return SHVDN.NativeMemory.Ped.GetAmbientVoiceNameHash(address);
             }
             set
             {
-                if(Game.FileVersion >= ExeVersionConsts.v1_0_463_1)
+                if(Game.FileVersion >= ExeVersions.b463_1)
                 {
                     Function.Call(Hash.SET_AMBIENT_VOICE_NAME_HASH, Handle, value);
                     return;
@@ -2746,7 +2782,7 @@ namespace GTA
                 if (!TryGetMemoryAddress(out IntPtr address))
                     return;
 
-                SHVDN.NativeMemory.SetAmbientVoiceNameHash(address, value);
+                SHVDN.NativeMemory.Ped.SetAmbientVoiceNameHash(address, value);
             }
         }
 

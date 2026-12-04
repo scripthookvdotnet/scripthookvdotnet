@@ -360,7 +360,24 @@ namespace GTA
             return new Ped(Function.Call<int>(Hash.CREATE_RANDOM_PED, position.X, position.Y, position.Z));
         }
 
-        /// <inheritdoc cref="Ped.CreateRandom(Vector3, float, Func{Model, bool})"/>
+        /// <summary>
+        /// Spawns a <see cref="Ped"/> of a random <see cref="Model"/> at the position specified.
+        /// </summary>
+        /// <param name="position">The position to spawn the <see cref="Ped"/> at.</param>
+        /// <param name="heading">The heading of the <see cref="Ped"/>.</param>
+        /// <param name="predicate">
+        /// <para>
+        /// The method that determines whether a model should be considered when choosing a random model for
+        /// the <see cref="Ped"/>. If <see langword="null"/> is set, gangster and any animal models will not be chosen,
+        /// including animals that do not swim or fly. Note that <see cref="CreateRandomPed(GTA.Math.Vector3)"/> and
+        /// `<c>CREATE_RANDOM_PED</c>` can pick a gangster and an animal model that do not swim or fly.
+        /// </para>
+        /// <para>
+        /// The default model prohibition was to imitate how `<c>CREATE_RANDOM_PED</c>` pick a ped model, but it turned
+        /// out that the native does not filter out gang ped models or animal <see cref="Ped"/> models that do not swim
+        /// or fly after SHVDN v3.6.0 was released.
+        /// </para>
+        /// </param>
         [Obsolete("Use Ped.CreateRandom(Vector3, float, Func<Model, bool>) instead.")]
         public static Ped CreateRandomPed(Vector3 position, float heading, Func<Model, bool> predicate = null)
         {
@@ -406,7 +423,7 @@ namespace GTA
             return new Vehicle(Function.Call<int>(Hash.CREATE_VEHICLE, model.Hash, position.X, position.Y, position.Z, heading, false, false));
         }
 
-        /// <inheritdoc cref="Vehicle.CreateRandom(Vector3, float, Func{Model, bool}"/>
+        /// <inheritdoc cref="Vehicle.CreateRandom(Vector3, float, Func{Model, bool})"/>
         [Obsolete("Use Vehicle.CreateRandom(Vector3, float, Func<Model, bool>) instead.")]
         public static Vehicle CreateRandomVehicle(Vector3 position, float heading = 0f, Func<Model, bool> predicate = null)
         {
@@ -538,25 +555,7 @@ namespace GTA
             PickupPlacementFlags placementFlags = PickupPlacementFlags.None,
             int amount = -1,
             Model customModel = default)
-        {
-            if (customModel.Hash != 0 && !customModel.Request(1000))
-            {
-                return null;
-            }
-
-            // The 2nd last argument is named ScriptHostObject, so just set to true as most SP scripts do
-            int handle = Function.Call<int>(Hash.CREATE_PICKUP,
-                (int)type,
-                position.X,
-                position.Y,
-                position.Z,
-                (int)placementFlags,
-                amount,
-                true,
-                customModel.Hash);
-
-            return handle == 0 ? null : new Pickup(handle);
-        }
+            => Pickup.Create(type, position, Vector3.Zero, placementFlags, amount, EulerRotationOrder.YXZ, customModel);
 
         /// <inheritdoc cref="Pickup.Create(PickupType, Vector3, Vector3, PickupPlacementFlags, int, EulerRotationOrder, Model)"/>
         [Obsolete("Use Pickup.Create(PickupType, Vector3, Vector3, PickupPlacementFlags, int, EulerRotationOrder, Model) instead.")]
@@ -592,6 +591,19 @@ namespace GTA
 
             return handle == 0 ? null : new Pickup(handle);
         }
+      
+        /// <inheritdoc cref="Pickup.Create(PickupType, Vector3, Vector3, PickupPlacementFlags, int, EulerRotationOrder, Model)"/>
+        [Obsolete("Use Pickup.Create(PickupType, Vector3, Vector3, PickupPlacementFlags, int, EulerRotationOrder, Model) instead.")]
+        public static Pickup CreatePickup(
+            PickupType type,
+            Vector3 position,
+            Vector3 rotation,
+            PickupPlacementFlags placementFlags = PickupPlacementFlags.None,
+            int amount = -1,
+            EulerRotationOrder rotOrder = EulerRotationOrder.YXZ,
+            Model customModel = default
+        )
+          => Pickup.Create(type, position, rotation, placementFlags, amount, rotOrder, customModel);
 
         /// <summary>
         /// Gets or sets the previous weather.

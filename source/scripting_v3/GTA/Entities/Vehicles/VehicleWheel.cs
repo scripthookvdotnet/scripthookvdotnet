@@ -17,6 +17,8 @@ namespace GTA
     {
         #region Fields
         private IntPtr _cachedAddress;
+        private int _lastSurfaceMaterialId = -1;
+        private MaterialHash _lastSurfaceMaterialHash;
 
         internal static readonly VehicleWheelBoneId[] vehicleWheelBoneIndexTableForNatives = {
             VehicleWheelBoneId.WheelLeftFront,
@@ -119,6 +121,44 @@ namespace GTA
         public VehicleWheelBoneId BoneId
         {
             get;
+        }
+
+
+        /// <summary>
+        /// Gets the material this <see cref="VehicleWheel"/> is touching.
+        /// </summary>
+        /// <remarks>
+        /// Returns <see cref="MaterialHash.None"/> if this <see cref="VehicleWheel"/> is not touching anything.
+        /// </remarks>
+        public MaterialHash SurfaceMaterial
+        {
+            get
+            {
+                if(!TryGetMemoryAddress(out IntPtr address))
+                {
+                    return MaterialHash.None;
+                }
+
+                int surfaceId = SHVDN.MemDataMarshal.ReadByte(address + SHVDN.NativeMemory.Vehicle.CWheelSurfaceMaterialOffset);
+
+                /*
+                 * Realistically, the surface material will be checked per tick.
+                 * We don't want to allocate and hash the 128-byte array required per tick.
+                 */
+                if (surfaceId == _lastSurfaceMaterialId)
+                {
+                    return _lastSurfaceMaterialHash;
+                }
+
+                string materialName = SHVDN.NativeMemory.GetMaterialNameFromId(surfaceId);
+
+                var hash = (MaterialHash)StringHash.AtStringHashUtf8(materialName);
+
+                _lastSurfaceMaterialId = surfaceId;
+                _lastSurfaceMaterialHash = hash;
+
+                return hash;
+            }
         }
 
         /// <summary>
@@ -430,7 +470,7 @@ namespace GTA
             // You can actually call `SET_TYRE_WEAR_RATE` in RPH and FiveM.
             get
             {
-                if (Game.FileVersion < ExeVersionConsts.v1_0_1868_0)
+                if (Game.FileVersion < ExeVersions.b1868)
                 {
                     return 0f;
                 }
@@ -442,7 +482,7 @@ namespace GTA
             }
             set
             {
-                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_1868_0, nameof(VehicleWheel), nameof(WearMultiplier));
+                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b1868, nameof(VehicleWheel), nameof(WearMultiplier));
 
                 if (!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.Vehicle.CWheelTireWearRateOffset == 0)
 
@@ -470,7 +510,7 @@ namespace GTA
         {
             get
             {
-                if (Game.FileVersion < ExeVersionConsts.v1_0_2060_0)
+                if (Game.FileVersion < ExeVersions.b2060)
                 {
                     return 0f;
                 }
@@ -482,7 +522,7 @@ namespace GTA
             }
             set
             {
-                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_2060_0, nameof(VehicleWheel), nameof(WearMultiplier));
+                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b2060, nameof(VehicleWheel), nameof(WearMultiplier));
 
                 if (!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.Vehicle.CWheelMaxGripDiffFromWearRateOffset == 0)
 
@@ -513,7 +553,7 @@ namespace GTA
         {
             get
             {
-                if (Game.FileVersion < ExeVersionConsts.v1_0_2060_0)
+                if (Game.FileVersion < ExeVersions.b2060)
                 {
                     return 0f;
                 }
@@ -525,7 +565,7 @@ namespace GTA
             }
             set
             {
-                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_2060_0, nameof(VehicleWheel), nameof(WearMultiplier));
+                GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b2060, nameof(VehicleWheel), nameof(WearMultiplier));
 
                 if (!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.Vehicle.CWheelWearRateScaleOffset == 0)
 
@@ -619,7 +659,7 @@ namespace GTA
         /// </exception>
         public void SetHydraulicSuspensionRaiseFactor(float raiseFactor)
         {
-            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_505_2, nameof(VehicleWheel), nameof(SetHydraulicSuspensionRaiseFactor));
+            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b505_2, nameof(VehicleWheel), nameof(SetHydraulicSuspensionRaiseFactor));
             ThrowIfNotListedInScriptIndex(nameof(SetHydraulicSuspensionRaiseFactor));
 
             Function.Call(Hash.SET_HYDRAULIC_SUSPENSION_RAISE_FACTOR, Vehicle, (int)ScriptIndex, raiseFactor);
@@ -648,7 +688,7 @@ namespace GTA
         /// </exception>
         public float GetHydraulicSuspensionRaiseFactor()
         {
-            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersionConsts.v1_0_2372_0, nameof(VehicleWheel), nameof(SetHydraulicSuspensionRaiseFactor));
+            GameVersionNotSupportedException.ThrowIfNotSupported(ExeVersions.b2372, nameof(VehicleWheel), nameof(SetHydraulicSuspensionRaiseFactor));
             ThrowIfNotListedInScriptIndex(nameof(GetHydraulicSuspensionRaiseFactor));
 
             return Function.Call<float>(Hash.GET_HYDRAULIC_SUSPENSION_RAISE_FACTOR, Vehicle, (int)ScriptIndex);

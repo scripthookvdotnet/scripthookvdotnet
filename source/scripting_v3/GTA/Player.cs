@@ -427,7 +427,7 @@ namespace GTA
         /// </remarks>
         public void ActivateSpecialAbility()
         {
-            if (Game.FileVersion >= ExeVersionConsts.v1_0_678_1)
+            if (Game.FileVersion >= ExeVersions.b678_1)
             {
                 Function.Call(Hash.SPECIAL_ABILITY_ACTIVATE, Handle, 0);
                 return;
@@ -550,6 +550,18 @@ namespace GTA
         /// </value>
         public bool CanLeaveParachuteSmokeTrail
         {
+            get
+            {
+                if(!TryGetMemoryAddress(out IntPtr address) || SHVDN.NativeMemory.CPlayerInfoCanLeaveParachuteSmokeTrailOffset == 0)
+                {
+                    return false;
+                }
+
+                unsafe
+                {
+                    return SHVDN.MemDataMarshal.IsBitSet(address + SHVDN.NativeMemory.CPlayerInfoCanLeaveParachuteSmokeTrailOffset, SHVDN.NativeMemory.CPlayerInfoCanLeaveParachuteSmokeTrailBit);
+                }
+            }
             set => Function.Call(Hash.SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL, Handle, value);
         }
 
@@ -598,7 +610,7 @@ namespace GTA
         public bool IsAiming => Function.Call<bool>(Hash.IS_PLAYER_FREE_AIMING, Handle);
 
         /// <summary>
-        /// Gets a value that indicates whether this <see cref="Player"/> is aiming with the weapon "AccurateModeAccuracyModifier" applied. 
+        /// Gets a value that indicates whether this <see cref="Player"/> is aiming with the weapon "AccurateModeAccuracyModifier" applied.
         /// </summary>
         /// <value>
         ///   <see langword="true" /> if this <see cref="Player"/> is aiming; otherwise, <see langword="false" />.
@@ -746,14 +758,110 @@ namespace GTA
         public Vehicle LastVehicle => Function.Call<Vehicle>(Hash.GET_PLAYERS_LAST_VEHICLE);
 
         /// <summary>
-        /// Sets a value indicating whether the player is forced to aim.
+        /// Gets or sets a value indicating whether the player is forced to aim.
         /// </summary>
         /// <value>
         ///   <see langword="true" /> to make the player always be aiming; otherwise, <see langword="false" />.
         /// </value>
         public bool ForcedAim
         {
+            get
+            {
+                Ped character = Character;
+
+                return character.GetConfigFlag(PedConfigFlagToggles.ForcedAim) || character.GetConfigFlag(PedConfigFlagToggles.ForcedAimFromArrest);
+            }
             set => Function.Call(Hash.SET_PLAYER_FORCED_AIM, Handle, value);
+        }
+
+        /// <summary>
+        /// Gets or sets a multiplier for the running speed of this <see cref="Player"/>.
+        /// </summary>
+        /// <remarks>
+        /// This does not take into account any active special ability.
+        ///
+        /// Applying any negative value will not have any effects.
+        /// </remarks>
+        public float RunSprintSpeedMultiplier
+        {
+            get
+            {
+                if(!TryGetMemoryAddress(out IntPtr address))
+                {
+                    return 0.0f;
+                }
+
+                if(SHVDN.NativeMemory.CPlayerInfoRunSprintSpeedMultiplierOffset == 0)
+                {
+                    return 0.0f;
+                }
+
+                return SHVDN.MemDataMarshal.ReadFloat(address + SHVDN.NativeMemory.CPlayerInfoRunSprintSpeedMultiplierOffset);
+            }
+            set
+            {
+                if (value < 0f)
+                {
+                    return;
+                }
+
+                if (value >= 1f && value < 1.5f)
+                {
+                    Function.Call(Hash.SET_RUN_SPRINT_MULTIPLIER_FOR_PLAYER, Handle, value);
+                    return;
+                }
+
+                if (!TryGetMemoryAddress(out IntPtr address))
+                {
+                    return;
+                }
+
+                SHVDN.MemDataMarshal.WriteFloat(address + SHVDN.NativeMemory.CPlayerInfoRunSprintSpeedMultiplierOffset, value);
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets a multiplier for the swimming speed of this <see cref="Player"/>.
+        /// </summary>
+        /// <remarks>
+        /// Applying any negative value will not have any effects.
+        /// </remarks>
+        public float SwimSpeedMultiplier
+        {
+            get
+            {
+                if (!TryGetMemoryAddress(out IntPtr address))
+                {
+                    return 0.0f;
+                }
+
+                if (SHVDN.NativeMemory.CPlayerInfoSwimSpeedMultiplierOffset == 0)
+                {
+                    return 0.0f;
+                }
+
+                return SHVDN.MemDataMarshal.ReadFloat(address + SHVDN.NativeMemory.CPlayerInfoSwimSpeedMultiplierOffset);
+            }
+            set
+            {
+                if(value < 0f)
+                {
+                    return;
+                }
+
+                if (value >= 1f && value < 1.5f)
+                {
+                    Function.Call(Hash.SET_SWIM_MULTIPLIER_FOR_PLAYER, Handle, value);
+                    return;
+                }
+
+                if (!TryGetMemoryAddress(out IntPtr address))
+                {
+                    return;
+                }
+
+                SHVDN.MemDataMarshal.WriteFloat(address + SHVDN.NativeMemory.CPlayerInfoSwimSpeedMultiplierOffset, value);
+            }
         }
 
         /// <summary>
@@ -762,34 +870,6 @@ namespace GTA
         public void DisableFiringThisFrame()
         {
             Function.Call(Hash.DISABLE_PLAYER_FIRING, Handle, 0);
-        }
-
-        /// <summary>
-        /// Sets the run speed multiplier for this <see cref="Player"/> this frame.
-        /// </summary>
-        /// <param name="mult">The factor - min: <c>0.0f</c>, default: <c>1.0f</c>, max: <c>1.499f</c>.</param>
-        public void SetRunSpeedMultThisFrame(float mult)
-        {
-            if (mult > 1.499f)
-            {
-                mult = 1.499f;
-            }
-
-            Function.Call(Hash.SET_RUN_SPRINT_MULTIPLIER_FOR_PLAYER, Handle, mult);
-        }
-
-        /// <summary>
-        /// Sets the swim speed multiplier for this <see cref="Player"/> this frame.
-        /// </summary>
-        /// <param name="mult">The factor - min: <c>0.0f</c>, default: <c>1.0f</c>, max: <c>1.499f</c>.</param>
-        public void SetSwimSpeedMultThisFrame(float mult)
-        {
-            if (mult > 1.499f)
-            {
-                mult = 1.499f;
-            }
-
-            Function.Call(Hash.SET_SWIM_MULTIPLIER_FOR_PLAYER, Handle, mult);
         }
 
         /// <summary>
@@ -888,6 +968,17 @@ namespace GTA
         public override int GetHashCode()
         {
             return Handle.GetHashCode();
+        }
+
+        /// <summary>
+        /// Attempts to get the memory address of this object.
+        /// </summary>
+        /// <param name="address">The memory address if successful; otherwise, <see cref="IntPtr.Zero"/>.</param>
+        /// <returns><see langword="true"/> if the memory address is valid; otherwise, <see langword="false"/>.</returns>
+        private bool TryGetMemoryAddress(out IntPtr address)
+        {
+            address = MemoryAddress;
+            return address != IntPtr.Zero;
         }
     }
 }

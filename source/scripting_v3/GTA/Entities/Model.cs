@@ -92,7 +92,7 @@ namespace GTA
         /// <see langword="true" /> if this <see cref="Model"/> is an amphibious car; otherwise, <see langword="false" />.
         /// </value>
         public bool IsAmphibiousCar
-            => Game.FileVersion >= ExeVersionConsts.v1_0_944_2
+            => Game.FileVersion >= ExeVersions.b944_2
             && Function.Call<bool>(Native.Hash.IS_THIS_MODEL_AN_AMPHIBIOUS_CAR, Hash);
         /// <summary>
         /// Gets a value indicating whether this <see cref="Model"/> is an amphibious quad bike.
@@ -101,7 +101,7 @@ namespace GTA
         /// <see langword="true" /> if this <see cref="Model"/> is an amphibious quad bike; otherwise, <see langword="false" />.
         /// </value>
         public bool IsAmphibiousQuadBike
-            => Game.FileVersion >= ExeVersionConsts.v1_0_944_2
+            => Game.FileVersion >= ExeVersions.b944_2
             && Function.Call<bool>(Native.Hash.IS_THIS_MODEL_AN_AMPHIBIOUS_QUADBIKE, Hash);
         /// <summary>
         /// Gets a value indicating whether this <see cref="Model"/> is an amphibious vehicle.
@@ -301,7 +301,10 @@ namespace GTA
         /// <value>
         /// <see langword="true" /> if this <see cref="Model"/> is a pedestrian; otherwise, <see langword="false" />.
         /// </value>
-        public bool IsPed => SHVDN.NativeMemory.IsModelAPed(Hash);
+        public bool IsPed
+            => Game.FileVersion >= ExeVersions.b1103_2
+                ? Function.Call<bool>(Native.Hash.IS_MODEL_A_PED, Hash)
+                : SHVDN.NativeMemory.IsModelAPed(Hash);
         /// <summary>
         /// Gets a value indicating whether this <see cref="Model"/> is a plane.
         /// </summary>
@@ -372,6 +375,16 @@ namespace GTA
         /// <see langword="true" /> if this <see cref="Model"/> is a vehicle; otherwise, <see langword="false" />.
         /// </value>
         public bool IsVehicle => Function.Call<bool>(Native.Hash.IS_MODEL_A_VEHICLE, Hash);
+
+        /// <summary>
+        /// Gets a value that indicates whether this <see cref="Model"/> is a ped that spawns in water.
+        /// </summary>
+        public bool IsAquaticPed => SHVDN.NativeMemory.IsAquaticModel(Hash);
+
+        /// <summary>
+        /// Gets a value that indicates whether this <see cref="Model"/> is a ped that spawns in the air.
+        /// </summary>
+        public bool IsFlyingPed => SHVDN.NativeMemory.IsFlyingModel(Hash);
 
         /// <summary>
         /// Gets the dimensions of this <see cref="Model"/>.
