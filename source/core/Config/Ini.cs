@@ -35,28 +35,32 @@ namespace SHVDN
         public static uint ScriptTimeoutThreshold { get; private set; }
             = 5000;
 
-        public static void Load(out List<LogMessageInfo> pendingLogMessageInfo)
+        private static string FilePath = Path.ChangeExtension(Assembly.GetExecutingAssembly().Location, ".ini");
+
+        private static string FileName => Path.GetFileName(FilePath);
+
+        public static void Load()
         {
             try
             {
                 lock (s_lock)
                 {
-                    pendingLogMessageInfo = LoadInternal();
+                    LoadInternal();
                 }
+            }
+            catch(FileNotFoundException ex)
+            {
+                Log.Message(Log.Level.Warning, FileName, " could not be found, falling back to default values.");
             }
             catch (Exception ex)
             {
                 Log.Message(Log.Level.Error, "Failed to load config: ", ex.ToString());
-                pendingLogMessageInfo = new List<LogMessageInfo>();
             }
         }
 
-        private static List<LogMessageInfo> LoadInternal()
+        private static void LoadInternal()
         {
             // This code is protected via try-catch and inside a lock when called from `Load()`.
-
-            List<LogMessageInfo> pendingLogMessageInfo = new();
-
             string[] config = File.ReadAllLines(Path.ChangeExtension(Assembly.GetExecutingAssembly().Location, ".ini"));
 
             foreach (string rawLine in config)
@@ -87,7 +91,7 @@ namespace SHVDN
                     InvalidKeysFoundError invalidKeysError = keyCombinationResult.Item2;
                     if (invalidKeysError != null)
                     {
-                        LogKeyBindingParseError(valueStr, invalidKeysError, pendingLogMessageInfo, s_reloadKeyBinding);
+                        LogKeyBindingParseError(valueStr, invalidKeysError, s_reloadKeyBinding);
                     }
                     else
                     {
@@ -103,7 +107,7 @@ namespace SHVDN
 
                     if (invalidKeysError != null)
                     {
-                        LogKeyBindingParseError(valueStr, invalidKeysError, pendingLogMessageInfo, s_consoleKeyBinding);
+                        LogKeyBindingParseError(valueStr, invalidKeysError, s_consoleKeyBinding);
                     }
                     else
                     {
@@ -139,8 +143,6 @@ namespace SHVDN
                     continue;
                 }
             }
-
-            return pendingLogMessageInfo;
         }
 
         private static ValueTuple<Keys[], InvalidKeysFoundError> ParseKeyBinding(string input)
@@ -177,10 +179,11 @@ namespace SHVDN
             return new ValueTuple<Keys[], InvalidKeysFoundError>(resultKeyBinding.ToArray(), error);
         }
 
-        private static void LogKeyBindingParseError(string rawInput, InvalidKeysFoundError invalidKeysFoundError, List<LogMessageInfo> messageInfoBuffer, Keys[] defaultKeyBinding)
+        private static void LogKeyBindingParseError(string rawInput, InvalidKeysFoundError invalidKeysFoundError, Keys[] defaultKeyBinding)
         {
-            ScriptHookVDotNet.AppendPendingMessageForConsole(messageInfoBuffer,
+            Log.Message(
                 Log.Level.Error,
+                new Log.Options { SuppressLogToConsole = true, },
                 $"InvalidKeysFoundError: Failed to parse a key binding from the string \"{rawInput}\". See {Log.FileName} for details."
             );
 
@@ -202,7 +205,7 @@ namespace SHVDN
                 );
             }
 
-            Log.WriteToFile(Log.Level.Error,
+            Log.Message(Log.Level.Error, new Log.Options { SuppressLogToConsole = true, },
                 string.Format(
                     "InvalidKeysFoundError: Failed to parse a key binding from the string \"{0}\":{1}{2}{3}{4}{5}{6}",
                     rawInput,

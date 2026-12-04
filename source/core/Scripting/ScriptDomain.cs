@@ -181,14 +181,23 @@ namespace SHVDN
         {
             Log.Message(Log.Level.Debug, "Initializing NativeMemory members...");
 
-            // We have a lot of offset and function address data to initialize, so initialize them in parallel
-            // (except for path find data, which has a little amount of data)
-            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.PathFind).TypeHandle);
-            Parallel.Invoke(
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory).TypeHandle); },
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Vehicle).TypeHandle); },
-                () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Ped).TypeHandle); }
-            );
+            try
+            {
+                // We have a lot of offset and function address data to initialize, so initialize them in parallel
+                // (except for path find data, which has a little amount of data)
+                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.PathFind).TypeHandle);
+                Parallel.Invoke(
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory).TypeHandle); },
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Vehicle).TypeHandle); },
+                    () => { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NativeMemory.Ped).TypeHandle); }
+                );
+
+                Log.Message(Log.Level.Info, "Successfully initialized native memory members.");
+            }
+            catch (Exception ex)
+            {
+                Log.Message(Log.Level.Error, "Failed to initialize native memory members: ", ex.ToString());
+            }
         }
 
         /// <summary>
@@ -390,6 +399,8 @@ namespace SHVDN
             try
             {
                 AppDomain.Unload(domain.AppDomain);
+
+                Log.Message(Log.Level.Info, "Sucessfully unloaded script domain.");
             }
             catch (Exception ex)
             {
@@ -1299,7 +1310,7 @@ namespace SHVDN
 
                     string apiVersionString = apiVersion != 0 ? $"{apiVersion.ToString()}.x" : "0.x or 1.x (fallbacked to the v2 API)";
 
-                    Log.Message(Log.Level.Info, new Log.Options() { ForceLogToConsole = true },
+                    Log.Message(Log.Level.Warning,
                         $"Found {scriptAssemblyCount.ToString()} script(s) resolved to the deprecated API version " +
                         $"{apiVersionString} (ScriptHookVDotNet2.dll), though the script(s) are currently running. " +
                         $"Although the v2 API is still supported, it is deprecated and no longer actively " +
@@ -1307,7 +1318,7 @@ namespace SHVDN
                         $"a developer, please migrate to v3. The list of script names:");
                     foreach (string scriptName in apiVersionAndScriptNameDict.Value)
                     {
-                        Log.Message(Log.Level.Info, new Log.Options() { ForceLogToConsole = true }, scriptName);
+                        Log.Message(Log.Level.Warning, scriptName);
                     }
                 }
             }
