@@ -819,6 +819,12 @@ namespace SHVDN
                 s_subtitleMessageTextAddress = new IntPtr(Rel32(address, 0x4, instructionTail: 5));
             }
 
+            address = MemScanner.FindPatternBmh("\x48\x8D\x15\x00\x00\x00\x00\x48\x69\xC9\x58\x02\x00\x00\x38\x04\x11", "xxx????xxxxxxxxxx");
+            if(address != null)
+            {
+                s_helpMessageTextArrAddress = new IntPtr(Rel32(address, 0x03));
+            }
+
             // Nopping this enables to spawn some drawable objects without a dedicated collision (e.g. prop_fan_palm_01a)
             address = MemScanner.FindPatternBmh("\x74\x00\x00\x00\x00\x74\x00\xe8\x00\x00\x00\x00\x48\x85\xc0\x75\x00\x38\x00\x00\x0f\x84\x00\x00\x00\x00\x48\x8d\x4d\x00\xe8\x00\x00\x00\x00\x66\x89\x45\x00\x8b\x45\x00\x8b\xc8\x33\x4d", "x????x?x????xxxx?x??xx????xxx?x????xxx?xx?xxxx");
             if (address != null)
@@ -5211,6 +5217,7 @@ namespace SHVDN
         private static readonly int* s_radarZoomValueAddress;
 
         private static readonly IntPtr s_subtitleMessageTextAddress;
+        private static readonly IntPtr s_helpMessageTextArrAddress;
 
         // We should not add a write field for this, we can just use SET_RADAR_ZOOM,
         // which also performs some other checks and sets more values.
@@ -5245,6 +5252,26 @@ namespace SHVDN
 
                 return MemDataMarshal.ReadString(s_subtitleMessageTextAddress);
             }
+        }
+
+        public static string GetHelpMessageText(int index)
+        {
+            // Has not changed in any version.
+            // Could also be retrieved from the same signature
+            // used for s_helpMessageTextArrAddress
+            const int ElementSize = 0x258;
+
+            if (s_helpMessageTextArrAddress == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            if(index < 0 || index >= 3)
+            {
+                return string.Empty;
+            }
+
+            return MemDataMarshal.ReadString(s_helpMessageTextArrAddress + index * ElementSize);
         }
 
         #endregion
