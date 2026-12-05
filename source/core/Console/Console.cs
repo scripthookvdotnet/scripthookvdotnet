@@ -65,7 +65,7 @@ namespace SHVDN
         private volatile bool _isOpen = false;
 
         private Task<MethodInfo> _compilerTask;
-        private readonly Queue<string[]> _outputQueue = new();
+        private readonly ConcurrentQueue<string[]> _outputQueue = new();
 
         // Commands
         private int _selectedCandidateIndex = -1;
@@ -466,10 +466,8 @@ namespace SHVDN
             }
 
             // Add lines from concurrent queue to history
-            if (_outputQueue.Count > 0)
+            while (_outputQueue.TryDequeue(out string[] lines))
             {
-                string[] lines = _outputQueue.Dequeue();
-
                 foreach (string line in lines)
                 {
                     _lineHistory.Add(line);
