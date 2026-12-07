@@ -522,7 +522,6 @@ namespace SHVDN
 
             // Draw input field
             DrawRect(0, ConsoleHeight, ConsoleWidth, InputHeight, ColorPalette.AltBackground);
-            DrawRect(0, ConsoleHeight + InputHeight, 80, InputHeight, ColorPalette.AltBackground);
 
             // Draw input prefix
             DrawText(0, ConsoleHeight, "$>", ColorPalette.Prefix);
@@ -541,7 +540,8 @@ namespace SHVDN
             DrawText(25, ConsoleHeight, _lastRenderedInput, _compilerTask == null ? ColorPalette.Input : ColorPalette.InputBusy);
 
             // Draw page information
-            DrawText(5, ConsoleHeight + InputHeight, "Page " + _currentPage + "/" + System.Math.Max(1, (_lineHistory.Count + (LinesPerPage - 1)) / LinesPerPage), ColorPalette.Input);
+            DrawText(ConsoleWidth - 75, ConsoleHeight + InputHeight, $"Page {_currentPage}/" + Math.Max(1, (_lineHistory.Count + (LinesPerPage - 1)) / LinesPerPage), ColorPalette.Input);
+            DrawRect(ConsoleWidth - 80, ConsoleHeight + InputHeight, 80, InputHeight, ColorPalette.AltBackground);
 
             if (_lastCursorBlinkTick + 500 < nowTickCount)
             {
