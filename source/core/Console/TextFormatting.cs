@@ -43,6 +43,11 @@ namespace SHVDN
             return *(float*)NativeFunc.Invoke(0x85F061DA64ED2F67 /* END_TEXT_COMMAND_GET_SCREEN_WIDTH_OF_DISPLAY_TEXT */, true);
         }
 
+        public static int GetTextPixelWidth(string text)
+        {
+            return (int)(GetTextLength(text) + NativeMemory.GetMainWindowResolution().Width);
+        }
+
         public static float GetMarginLength()
         {
             float len1 = GetTextLength("A");
