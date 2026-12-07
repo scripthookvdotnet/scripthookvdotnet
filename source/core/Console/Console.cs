@@ -32,6 +32,7 @@ namespace SHVDN
 
             public static readonly Color Candidate = Color.White;
             public static readonly Color CandidateSelected = Color.Yellow;
+            public static readonly Color CandidateSelectedWithinInput = Color.DarkGray;
 
             public static readonly Color Cursor = Color.White;
         }
@@ -69,6 +70,8 @@ namespace SHVDN
 
         // Commands
         private int _selectedCandidateIndex = -1;
+        private int _lastSelectedCandidateIndex = -1;
+        private string _longestCandidateString = string.Empty;
         private bool _hideCandidates = false;
 
         private readonly Dictionary<string, List<ConsoleCommand>> _commands = new();
@@ -499,24 +502,6 @@ namespace SHVDN
             // Disable controls while the console is open
             DisableControlsThisFrame();
 
-            if (_input != _lastInput)
-            {
-                _lastInput = _input;
-                _lastRenderedInput = TextFormatting.EscapeTokens(_input);
-
-                _lastCursorPos = -1;
-
-                UpdateCommandCandidates();
-            }
-
-            if (_cursorPos != _lastCursorPos)
-            {
-                _lastCursorPos = _cursorPos;
-                _lastRenderedCursorInput = TextFormatting.EscapeTokens(_input.Substring(0, _cursorPos));
-
-                ResetCursorBlinking();
-            }
-
             // Draw background
             DrawRect(0, 0, ConsoleWidth, ConsoleHeight, ColorPalette.Background);
 
@@ -526,13 +511,32 @@ namespace SHVDN
             // Draw input prefix
             DrawText(0, ConsoleHeight, "$>", ColorPalette.Prefix);
 
+            UpdateCache();
+
             // Draw command candidates
             if (!_hideCandidates && _commandCandidates.Count > 0)
             {
-                for (int i = 0; i < _commandCandidates.Count && i < 5; i++)
+                const int BoxMargin = 5;
+
+                int candidateRenderCount = Math.Min(_commandCandidates.Count, 5);
+
+                // Draw candidates
+                for (int i = 0; i < candidateRenderCount; i++)
                 {
                     var color = (i == _selectedCandidateIndex) ? ColorPalette.CandidateSelected : ColorPalette.Candidate;
-                    DrawText(25, ConsoleHeight + InputHeight + 16 + i * 16, _commandCandidates[i], color);
+                    DrawText(25, ConsoleHeight + InputHeight + BoxMargin + i * 16, _commandCandidates[i], color);
+                }
+
+                if (candidateRenderCount > 0)
+                {
+                    // Prepare secondary text color
+                    TextFormatting.SetSecondScriptVariableHudColor(ColorPalette.CandidateSelectedWithinInput);
+
+                    // Draw bounding box
+                    int width = 2 * BoxMargin + TextFormatting.GetTextPixelWidth(_longestCandidateString);
+                    int height = 2 * BoxMargin + candidateRenderCount * 16;
+
+                    DrawRect(25 - BoxMargin, ConsoleHeight + InputHeight, width, height, ColorPalette.AltBackground);
                 }
             }
 
@@ -579,6 +583,49 @@ namespace SHVDN
             }
 
             _keyboardEventQueue.Enqueue(keys);
+        }
+
+        private void UpdateCache()
+        {
+            bool didInputChange = _input != _lastInput;
+            bool didCursorChange = _cursorPos != _lastCursorPos;
+            bool didCandidatesChange = !_hideCandidates && _selectedCandidateIndex != _lastSelectedCandidateIndex;
+
+            if (didInputChange || didCandidatesChange)
+            {
+                _lastRenderedInput = TextFormatting.EscapeTokens(_input);
+
+                if (didInputChange)
+                {
+                    UpdateCommandCandidates();
+                }
+                
+                // Add missing chars of primary command candidate into the string.
+                if (!_hideCandidates && _selectedCandidateIndex >= 0)
+                {
+                    string rhs = _commandCandidates[_selectedCandidateIndex].Substring(_input.Length);
+
+                    // We should not render the candidate with a separate render call:
+                    // If we render the full suggestion, the input text edges suffer.
+                    // If we render the missing part and calculate position, it is more expensive and causes jitter when typing.
+                    _lastRenderedInput += "~u~" /* HUD_COLOUR_SCRIPT_VARIABLE_2*/ + rhs;
+                }
+
+                // Force rebuild cursor strings
+                didCursorChange = true;
+
+                _lastInput = _input;
+                _lastSelectedCandidateIndex = _selectedCandidateIndex;
+            }
+
+            if (didCursorChange)
+            {
+                _lastRenderedCursorInput = TextFormatting.EscapeTokens(_input.Substring(0, _cursorPos));
+
+                ResetCursorBlinking();
+
+                _lastCursorPos = _cursorPos;
+            }
         }
 
         private void NextCandidate()
@@ -1053,11 +1100,14 @@ namespace SHVDN
         private void UpdateCommandCandidates()
         {
             _commandCandidates.Clear();
-            _selectedCandidateIndex = -1;
+
             if (string.IsNullOrWhiteSpace(_input))
             {
+                _selectedCandidateIndex = -1;
                 return;
             }
+
+            string longest = string.Empty;
 
             foreach (var space in _commands.Keys)
             {
@@ -1070,14 +1120,18 @@ namespace SHVDN
                     if (displayName.Contains(_input))
                     {
                         _commandCandidates.Add(displayName);
+
+                        if (displayName.Length >= longest.Length)
+                        {
+                            longest = displayName;
+                        }
                     }
                 }
             }
 
-            if (_commandCandidates.Count > 0)
-            {
-                _selectedCandidateIndex = 0;
-            }
+            _selectedCandidateIndex = _commandCandidates.Count > 0 ? 0 : -1;
+            _longestCandidateString = longest;
+            _commandCandidates.Sort();
         }
 
         private void ResetCursorBlinking()

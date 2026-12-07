@@ -46,7 +46,7 @@ namespace SHVDN
 
         public static int GetTextPixelWidth(string text)
         {
-            return (int)(GetTextLength(text) + NativeMemory.GetMainWindowResolution().Width);
+            return (int)(GetTextLength(text) * 1280);
         }
 
         public static float GetMarginLength()
