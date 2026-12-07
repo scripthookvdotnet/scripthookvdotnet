@@ -527,6 +527,16 @@ namespace SHVDN
             // Draw input prefix
             DrawText(0, ConsoleHeight, "$>", ColorPalette.Prefix);
 
+            // Draw command candidates
+            if (!_hideCandidates && _commandCandidates.Count > 0)
+            {
+                for (int i = 0; i < _commandCandidates.Count && i < 5; i++)
+                {
+                    var color = (i == _selectedCandidateIndex) ? ColorPalette.CandidateSelected : ColorPalette.Candidate;
+                    DrawText(25, ConsoleHeight + InputHeight + 16 + i * 16, _commandCandidates[i], color);
+                }
+            }
+
             // Draw input text
             DrawText(25, ConsoleHeight, _lastRenderedInput, _compilerTask == null ? ColorPalette.Input : ColorPalette.InputBusy);
 
@@ -553,16 +563,6 @@ namespace SHVDN
             for (int i = System.Math.Max(0, historyOffset); i < historyLength; ++i)
             {
                 DrawText(2, (float)((i - historyOffset) * 14), _lineHistory[i], ColorPalette.Output);
-            }
-
-            // Draw command candidates
-            if (!_hideCandidates && _commandCandidates.Count > 0)
-            {
-                for (int i = 0; i < _commandCandidates.Count && i < 5; i++)
-                {
-                    var color = (i == _selectedCandidateIndex) ? ColorPalette.CandidateSelected : ColorPalette.Candidate;
-                    DrawText(25, ConsoleHeight + InputHeight + 16 + i * 16, _commandCandidates[i], color);
-                }
             }
         }
 
