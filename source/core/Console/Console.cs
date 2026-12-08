@@ -1117,7 +1117,7 @@ namespace SHVDN
                     string paramStr = string.Join(", ", paramList.Select(p => p.ParameterType.Name + " " + p.Name));
                     string displayName = $"{cmd.Name}({paramStr})";
 
-                    if (displayName.Contains(_input))
+                    if (displayName.StartsWith(_input))
                     {
                         _commandCandidates.Add(displayName);
 
