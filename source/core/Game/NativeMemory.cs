@@ -96,6 +96,8 @@ namespace SHVDN
 
             GameFileVersion = new Version(FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().MainModule.FileName).FileVersion);
 
+            Log.Message(Log.Level.Info, "Detected game version ", GameFileVersion.Build.ToString(), ".", GameFileVersion.Revision.ToString(), ".");
+
             byte* address;
             IntPtr startAddressToSearch;
 
@@ -826,7 +828,17 @@ namespace SHVDN
                     const int BytesToWriteInstructions = 0x18;
                     byte[] nopBytes = Enumerable.Repeat((byte)0x90, BytesToWriteInstructions).ToArray();
                     Marshal.Copy(nopBytes, 0, new IntPtr(address), BytesToWriteInstructions);
+
+                    Log.Message(Log.Level.Info, "Sucessfully installed dedicated collision object spawning patch.");
                 }
+                else
+                {
+                    Log.Message(Log.Level.Error, "Failed to installed dedicated collision object spawning patch.");
+                }
+            }
+            else
+            {
+                Log.Message(Log.Level.Error, "Failed to installed dedicated collision object spawning patch.");
             }
 
             // Generate vehicle model list
@@ -911,12 +923,15 @@ namespace SHVDN
             }
 
             var vehicleResult = new ReadOnlyCollection<int>[0x20];
+            int vehicleCount = 0;
             for (int i = 0; i < 0x20; i++)
             {
                 vehicleResult[i] = Array.AsReadOnly(vehicleHashesGroupedByClass[i].ToArray());
+                vehicleCount += vehicleHashesGroupedByClass[i].Count;
             }
 
             VehicleModels = Array.AsReadOnly(vehicleResult);
+            Log.Message(Log.Level.Info, "Detected ", vehicleCount.ToString(), " vehicle models.");
 
             vehicleResult = new ReadOnlyCollection<int>[0x10];
             for (int i = 0; i < 0x10; i++)
@@ -927,13 +942,17 @@ namespace SHVDN
             VehicleModelsGroupedByType = Array.AsReadOnly(vehicleResult);
 
             WeaponModels = Array.AsReadOnly(weaponObjectHashes.ToArray());
+            Log.Message(Log.Level.Info, "Detected ", WeaponModels.Count.ToString(), " weapon models.");
+
             PedModels = Array.AsReadOnly(pedHashes.ToArray());
+            Log.Message(Log.Level.Info, "Detected ", PedModels.Count.ToString(), " ped models.");
 
             #region -- Enable All DLC Vehicles --
 
             // no need to patch the global variable in v1.0.573.1 or older builds
             if (gameVersion <= 15)
             {
+                Log.Message(Log.Level.Info, "Skipping dlc vehicle patch as not required in this game version.");
                 return;
             }
 
@@ -950,6 +969,7 @@ namespace SHVDN
 
             if (shopControllerItem == null || !shopControllerItem->IsLoaded())
             {
+                Log.Message(Log.Level.Error, "Failed to install dlc vehicle patch, ShopController was not found or is not loaded.");
                 return;
             }
 
@@ -974,6 +994,8 @@ namespace SHVDN
             int enableCarsGlobalOffset = gameVersion >= 46 ? 17 : 13;
 
             int codepageCount = shopControllerHeader->CodePageCount();
+
+            bool patchInstalled = false;
             for (int i = 0; i < codepageCount; i++)
             {
                 int size = shopControllerHeader->GetCodePageSize(i);
@@ -990,7 +1012,16 @@ namespace SHVDN
 
                 int globalIndex = *(int*)(address + enableCarsGlobalOffset) & 0xFFFFFF;
                 *(int*)GetGlobalPtr(globalIndex).ToPointer() = 1;
+
+                Log.Message(Log.Level.Error, "Successfully installed dlc vehicle patch.");
+                patchInstalled = true;
+
                 break;
+            }
+
+            if (!patchInstalled)
+            {
+                Log.Message(Log.Level.Error, "Failed to install dlc vehicle patch, signature could not be resolved.");
             }
             #endregion
         }
