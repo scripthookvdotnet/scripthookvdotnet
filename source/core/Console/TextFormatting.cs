@@ -4,6 +4,7 @@
 //
 
 using System.Collections.Generic;
+using System.Drawing;
 using System.Text;
 
 namespace SHVDN
@@ -79,6 +80,11 @@ namespace SHVDN
             }
 
             return prefix;
+        }
+
+        public static unsafe void SetSecondScriptVariableHudColor(Color color)
+        {
+            NativeFunc.Invoke(0x16A304E6CB2BFAB9 /* SET_SECOND_SCRIPT_VARIABLE_HUD_COLOUR */, color.R, color.G, color.B, color.A);
         }
     }
 }
