@@ -2505,7 +2505,7 @@ namespace GTA.Native
                     argPtr[i] = arguments[i]?._data ?? 0;
                 }
 
-                SHVDN.NativeFunc.Invoke((ulong)hash, argPtr, argCount);
+                SHVDN.NativeFunc.InvokeLongBlockingFunc((ulong)hash, argPtr, argCount);
             }
         }
 
