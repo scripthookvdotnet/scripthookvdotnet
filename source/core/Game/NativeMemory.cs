@@ -4125,7 +4125,7 @@ namespace SHVDN
 
         public static int[] GetVehicleHandles(int[] modelHashes = null)
         {
-            if (*NativeMemory.s_vehiclePoolAddress == 0)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(NativeMemory.s_vehiclePoolAddress))
             {
                 return Array.Empty<int>();
             }
@@ -4140,7 +4140,7 @@ namespace SHVDN
 
         public static int[] GetVehicleHandles(FVector3 position, float radius, int[] modelHashes = null)
         {
-            if (*NativeMemory.s_vehiclePoolAddress == 0)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(NativeMemory.s_vehiclePoolAddress))
             {
                 return Array.Empty<int>();
             }
@@ -4254,13 +4254,12 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
@@ -4269,13 +4268,12 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr, int[] modelHashes)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool, modelHashes);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
@@ -4284,17 +4282,21 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr, FVector3 position, float radius, int[] modelHashes = null)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool, position, radius * radius, modelHashes);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
             return task.ResultHandles;
+        }
+
+        private static bool IsPtrToPtrNullOrDereferencedPtrNull(ulong* ptrToPtr)
+        {
+            return ptrToPtr == null || *ptrToPtr == 0;
         }
 
         public static int[] GetBuildingHandles()
