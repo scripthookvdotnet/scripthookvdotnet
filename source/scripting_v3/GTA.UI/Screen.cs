@@ -275,6 +275,16 @@ namespace GTA.UI
         public static bool IsHelpTextDisplayed => Function.Call<bool>(Hash.IS_HELP_MESSAGE_BEING_DISPLAYED);
 
         /// <summary>
+        /// Gets the subtitle that is shown at the bottom of the screen.
+        /// </summary>
+        public static string SubtitleMessage => SHVDN.NativeMemory.SubtitleMessageText;
+
+        /// <summary>
+        /// Gets the help text that is shown at the top right of the screen.
+        /// </summary>
+        public static string HelpTextMessage => SHVDN.NativeMemory.GetHelpMessageText(0);
+
+        /// <summary>
         /// Shows a subtitle at the bottom of the screen for a given time
         /// </summary>
         /// <param name="message">The message to display.</param>
