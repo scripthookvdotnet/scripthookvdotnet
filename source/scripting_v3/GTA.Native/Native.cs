@@ -6,7 +6,6 @@
 using System;
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -38,21 +37,6 @@ namespace GTA.Native
             }
         }
 
-        private static readonly Func<IntPtr, T> _ptrToStrFunc;
-
-        static NativeHelper()
-        {
-            var ptrToStrMethod = new DynamicMethod("PtrToStructure<" + typeof(T) + ">", typeof(T),
-                new[] { typeof(IntPtr) }, typeof(NativeHelper<T>), true);
-
-            ILGenerator generator = ptrToStrMethod.GetILGenerator();
-            generator.Emit(OpCodes.Ldarg_0);
-            generator.Emit(OpCodes.Ldobj, typeof(T));
-            generator.Emit(OpCodes.Ret);
-
-            _ptrToStrFunc = (Func<IntPtr, T>)ptrToStrMethod.CreateDelegate(typeof(Func<IntPtr, T>));
-        }
-
         internal static T Convert<TFrom>(TFrom from)
         {
             return CastCache<TFrom>.Cast(from);
@@ -60,7 +44,11 @@ namespace GTA.Native
 
         internal static T PtrToStructure(IntPtr ptr)
         {
-            return _ptrToStrFunc(ptr);
+            Ldarg_0();
+            Ldobj(typeof(T));
+            Ret();
+
+            return default; // Satisfy compiler
         }
     }
     internal static class InstanceCreator<T1, TInstance>
