@@ -53,15 +53,19 @@ static void ExitMainThreadContext(LPVOID originalContext)
     SetTlsContext(originalContext);
 }
 
+extern "C" __declspec(dllexport) void GetThreadContextFunctions(LPVOID* outEnterMainThreadContextFunc, LPVOID* outExitMainThreadContextFunc)
+{
+    *outEnterMainThreadContextFunc = &EnterMainThreadContext;
+    *outExitMainThreadContextFunc = &ExitMainThreadContext;
+}
+
 #pragma managed(pop)
 
 #using "ScriptHookVDotNet.dll"
 
 static void InitializeScriptRuntime()
 {
-    SHVDN::ScriptHookVDotNet::Init(
-        System::IntPtr(reinterpret_cast<void*>(&EnterMainThreadContext)),
-        System::IntPtr(reinterpret_cast<void*>(&ExitMainThreadContext)));
+    SHVDN::ScriptHookVDotNet::Init();
 }
 
 static bool DidScriptRuntimeRequestReload()

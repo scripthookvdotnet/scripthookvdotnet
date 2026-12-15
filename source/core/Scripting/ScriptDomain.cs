@@ -82,8 +82,8 @@ namespace SHVDN
         [DllImport("Kernel32.dll")]
         internal static extern bool IsDebuggerPresent();
 
-        [DllImport("kernel32.dll")]
-        private static extern uint GetCurrentThreadId();
+        [DllImport("ScriptHookVDotNet-Loader.asi", EntryPoint = "GetThreadContextFunctions", CallingConvention = CallingConvention.Cdecl)]
+        private static extern unsafe void GetThreadContextFunctions(nint* outEnterMainThreadContextFunc, nint* outExitMainThreadContextFunc);
 
         private static readonly Version s_FirstApiVerThatHasSeparateApiModuleFromAsi = new Version(2, 10, 0, 0);
         private static readonly Version s_FirstVerWhereScriptingAssemblyHasProperVersionInfo = new Version(2, 9, 0, 0);
@@ -119,10 +119,8 @@ namespace SHVDN
         // HashSet takes way more time (like 2x or 3x time) to search, at least for `System.Type`.
         private readonly Type[] _scriptingGtaClassTypesCacheArray = Array.Empty<Type>();
 
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr> _enterMainThreadContextFunc;
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _exitMainThreadContextFunc;
-
-        private bool _areTlsVarsInitialized;
+        private readonly unsafe delegate* unmanaged[Cdecl]<IntPtr> _enterMainThreadContextFunc;
+        private readonly unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _exitMainThreadContextFunc;
 
         // Since `ConcurrentQueue` doesn't have `Clear` method in .NET Framework where the head and tail will be set
         // to a new segment instance, we read `_pinnedStrings` sequentially to dispose pinned strings.
@@ -143,34 +141,6 @@ namespace SHVDN
         /// This is not a unmanaged pointer to a pinned string since this member would not be frequently used.
         /// </remarks>
         private static byte[] s_cellEmailBconByteStr = Encoding.ASCII.GetBytes("CELL_EMAIL_BCON\0");
-
-        internal unsafe void InitTlsStuffForTlsContextSwitch(IntPtr enterMainThreadContextFunc, IntPtr exitMainThreadContextFunc)
-        {
-            _tlsVariablesLock.EnterWriteLock();
-            try
-            {
-                _enterMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr>)enterMainThreadContextFunc;
-                _exitMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr, void>)exitMainThreadContextFunc;
-                _areTlsVarsInitialized = true;
-            }
-            finally
-            {
-                _tlsVariablesLock.ExitWriteLock();
-            }
-        }
-
-        internal bool IsTlsStuffInitialized()
-        {
-            _tlsVariablesLock.EnterReadLock();
-            try
-            {
-                return _areTlsVarsInitialized;
-            }
-            finally
-            {
-                _tlsVariablesLock.ExitReadLock();
-            }
-        }
 
         internal void InitNativeMemoryMembers()
         {
@@ -291,6 +261,18 @@ namespace SHVDN
             // Attach resolve handler to new domain
             AppDomain.AssemblyResolve += HandleResolve;
             AppDomain.UnhandledException += HandleUnhandledException;
+
+            // Get Tls functions to emulate the main thread tls context.
+            unsafe
+            {
+                nint enter = 0;
+                nint exit = 0;
+
+                GetThreadContextFunctions(&enter, &exit);
+
+                _enterMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr>)enter;
+                _exitMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr, void>)exit;
+            }
 
             // Load API assemblies into this script domain
             foreach (string apiPath in Directory.EnumerateFiles(apiBasePath, "ScriptHookVDotNet*.dll", SearchOption.TopDirectoryOnly))
@@ -1468,42 +1450,17 @@ namespace SHVDN
                     = ResetTimeoutStopwatchOfExecutingScriptIfScriptWantsToResetWhenCallingANativeFunc();
             }
 
-            // Store the TLS variables to local variables, so we can perform the `IScriptTask` without the lock
-            // and that makes sure the task won't be able to cause a `LockRecursionException` by calling this method
-            // again in the task.
             // Since `delegate* unmanaged` is allowed only in unsafe context, we have to use `unsafe` keyword for
             // the entire block.
             unsafe
             {
-                delegate* unmanaged[Cdecl]<IntPtr> enterMainThreadContextFunc;
-                delegate* unmanaged[Cdecl]<IntPtr, void> exitMainThreadContextFunc;
-
-                #region Read TLS variables with the Lock for Them and Store to Local Variables
-                _tlsVariablesLock.EnterReadLock();
-                try
-                {
-                    enterMainThreadContextFunc = _enterMainThreadContextFunc;
-                    exitMainThreadContextFunc = _exitMainThreadContextFunc;
-                }
-                catch
-                {
-                    // We should abort the method if reading the TLS variables *should* fail, so we can see the error
-                    // in the log when it's predictable.
-                    throw;
-                }
-                finally
-                {
-                    _tlsVariablesLock.ExitReadLock();
-                }
-                #endregion
-
-                IntPtr handle = enterMainThreadContextFunc();
+                IntPtr handle = _enterMainThreadContextFunc();
 
                 task.Run();
 
                 if (handle != IntPtr.Zero)
                 {
-                    exitMainThreadContextFunc(handle);
+                    _exitMainThreadContextFunc(handle);
                 }
             }
 
