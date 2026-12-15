@@ -26,8 +26,6 @@ namespace SHVDN
         private string _fileName;
         private object _scriptInstance;
 
-        private bool _nativeCallResetsTimeout;
-
         // Use a reader-writer lock rather than a monitor lock because all the fields are not too frequently written
         private readonly ReaderWriterLockSlim _rwLock = new ();
 
@@ -339,33 +337,7 @@ namespace SHVDN
             }
         }
 
-        internal bool NativeCallResetsTimeout
-        {
-            get
-            {
-                _rwLock.EnterReadLock();
-                try
-                {
-                    return _nativeCallResetsTimeout;
-                }
-                finally
-                {
-                    _rwLock.ExitReadLock();
-                }
-            }
-            set
-            {
-                _rwLock.EnterWriteLock();
-                try
-                {
-                    _nativeCallResetsTimeout = value;
-                }
-                finally
-                {
-                    _rwLock.ExitWriteLock();
-                }
-            }
-        }
+        internal bool NativeCallResetsTimeout { get; init; }
 
         /// <summary>
         /// The main execution logic of all scripts.

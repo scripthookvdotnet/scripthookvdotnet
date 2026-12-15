@@ -1066,7 +1066,7 @@ namespace SHVDN
 
             Log.Message(Log.Level.Debug, "Instantiating script ", scriptType.FullName, " ...");
 
-            var script = new Script();
+            var script = new Script { NativeCallResetsTimeout = initOption.NativeCallResetsTimeout, };
             // Keep track of current script, so it can be restored down below
             Script previousScript = null;
 
@@ -1119,8 +1119,6 @@ namespace SHVDN
 
                 return null;
             }
-
-            script.NativeCallResetsTimeout = initOption.NativeCallResetsTimeout;
 
             _rwLock.EnterWriteLock();
             try
