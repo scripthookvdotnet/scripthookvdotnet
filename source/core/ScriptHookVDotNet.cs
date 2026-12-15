@@ -28,7 +28,7 @@ namespace SHVDN
         public static ScriptDomain Domain { get; private set; }
             = ScriptDomain.CurrentDomain;
 
-        public static void Init(IntPtr getTlsContextFunc, IntPtr setTlsContextFunc, IntPtr gameThreadTlsContext, uint gameThreadId)
+        public static void Init(IntPtr enterMainThreadContextFunc, IntPtr exitMainThreadContextFunc)
         {
             ScriptDomain domain = null;
             Console console = null;
@@ -80,7 +80,7 @@ namespace SHVDN
             domain.ScriptTimeoutThreshold = Ini.ScriptTimeoutThreshold;
 
             // Set functions for Thread Local Storage (TLS), so scripts can do tasks that need variables in the TLS of the main thread in their script thread
-            domain.InitTlsStuffForTlsContextSwitch(getTlsContextFunc, setTlsContextFunc, gameThreadTlsContext, gameThreadId);
+            domain.InitTlsStuffForTlsContextSwitch(enterMainThreadContextFunc, exitMainThreadContextFunc);
 
             try
             {

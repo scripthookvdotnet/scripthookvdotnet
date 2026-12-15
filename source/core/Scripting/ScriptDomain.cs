@@ -119,11 +119,8 @@ namespace SHVDN
         // HashSet takes way more time (like 2x or 3x time) to search, at least for `System.Type`.
         private readonly Type[] _scriptingGtaClassTypesCacheArray = Array.Empty<Type>();
 
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr> _getTlsContext;
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _setTlsContext;
-
-        private IntPtr _tlsContextOfMainThread;
-        private uint _gameMainThreadIdUnmanaged;
+        private unsafe delegate* unmanaged[Cdecl]<IntPtr> _enterMainThreadContextFunc;
+        private unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _exitMainThreadContextFunc;
 
         private bool _areTlsVarsInitialized;
 
@@ -147,15 +144,13 @@ namespace SHVDN
         /// </remarks>
         private static byte[] s_cellEmailBconByteStr = Encoding.ASCII.GetBytes("CELL_EMAIL_BCON\0");
 
-        internal unsafe void InitTlsStuffForTlsContextSwitch(IntPtr getTlsContextFunc, IntPtr setTlsContextFunc, IntPtr tlsAddr, uint threadId)
+        internal unsafe void InitTlsStuffForTlsContextSwitch(IntPtr enterMainThreadContextFunc, IntPtr exitMainThreadContextFunc)
         {
             _tlsVariablesLock.EnterWriteLock();
             try
             {
-                _getTlsContext = (delegate* unmanaged[Cdecl]<IntPtr>)getTlsContextFunc;
-                _setTlsContext = (delegate* unmanaged[Cdecl]<IntPtr, void>)setTlsContextFunc;
-                _tlsContextOfMainThread = tlsAddr;
-                _gameMainThreadIdUnmanaged = threadId;
+                _enterMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr>)enterMainThreadContextFunc;
+                _exitMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr, void>)exitMainThreadContextFunc;
                 _areTlsVarsInitialized = true;
             }
             finally
@@ -1480,19 +1475,15 @@ namespace SHVDN
             // the entire block.
             unsafe
             {
-                uint gameMainThreadIdUnmanaged;
-                IntPtr tlsContextOfMainThread;
-                delegate* unmanaged[Cdecl]<IntPtr> getTlsContext;
-                delegate* unmanaged[Cdecl]<IntPtr, void> setTlsContext;
+                delegate* unmanaged[Cdecl]<IntPtr> enterMainThreadContextFunc;
+                delegate* unmanaged[Cdecl]<IntPtr, void> exitMainThreadContextFunc;
 
                 #region Read TLS variables with the Lock for Them and Store to Local Variables
                 _tlsVariablesLock.EnterReadLock();
                 try
                 {
-                    gameMainThreadIdUnmanaged = _gameMainThreadIdUnmanaged;
-                    tlsContextOfMainThread = _tlsContextOfMainThread;
-                    getTlsContext = _getTlsContext;
-                    setTlsContext = _setTlsContext;
+                    enterMainThreadContextFunc = _enterMainThreadContextFunc;
+                    exitMainThreadContextFunc = _exitMainThreadContextFunc;
                 }
                 catch
                 {
@@ -1506,25 +1497,13 @@ namespace SHVDN
                 }
                 #endregion
 
-                if (gameMainThreadIdUnmanaged == GetCurrentThreadId())
-                {
-                    // Request came from the main thread of the exe, so can just execute it right away
-                    task.Run();
-                }
-                else
-                {
-                    IntPtr tlsContextOfScriptThread = getTlsContext();
-                    setTlsContext(tlsContextOfMainThread);
+                IntPtr handle = enterMainThreadContextFunc();
 
-                    try
-                    {
-                        task.Run();
-                    }
-                    finally
-                    {
-                        // Need to revert TLS context to the real one of the script thread
-                        setTlsContext(tlsContextOfScriptThread);
-                    }
+                task.Run();
+
+                if (handle != IntPtr.Zero)
+                {
+                    exitMainThreadContextFunc(handle);
                 }
             }
 
