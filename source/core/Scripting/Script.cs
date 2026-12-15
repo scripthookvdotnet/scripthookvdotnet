@@ -29,8 +29,6 @@ namespace SHVDN
         // Use a reader-writer lock rather than a monitor lock because all the fields are not too frequently written
         private readonly ReaderWriterLockSlim _rwLock = new ();
 
-        private readonly CheapThreadSafeStopwatch _stopwatch = new();
-
         public void Dispose()
         {
             _rwLock.Dispose();
@@ -92,7 +90,7 @@ namespace SHVDN
             }
         }
 
-        internal CheapThreadSafeStopwatch StopwatchForTimeout => _stopwatch;
+        internal CheapThreadSafeStopwatch StopwatchForTimeout { get; } = new();
 
         private Thread Thread
         {
