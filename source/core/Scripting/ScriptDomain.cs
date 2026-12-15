@@ -1438,16 +1438,16 @@ namespace SHVDN
         /// <param name="task">The task to execute.</param>
         public void ExecuteTaskWithGameThreadTlsContext(IScriptTask task, bool forceResetTimeoutStopwatch = false)
         {
-            bool timeoutStopwatchHasBeenReset;
-            if (forceResetTimeoutStopwatch)
+            Script executingScript = ExecutingScript;
+            bool timeoutStopwatchHasBeenReset = false;
+
+            if (executingScript != null)
             {
-                ResetTimeoutStopwatchOfExecutingScript();
-                timeoutStopwatchHasBeenReset = true;
-            }
-            else
-            {
-                timeoutStopwatchHasBeenReset
-                    = ResetTimeoutStopwatchOfExecutingScriptIfScriptWantsToResetWhenCallingANativeFunc();
+                if (forceResetTimeoutStopwatch || executingScript.NativeCallResetsTimeout)
+                {
+                    executingScript.StopwatchForTimeout.Reset();
+                    timeoutStopwatchHasBeenReset = true;
+                }
             }
 
             // Since `delegate* unmanaged` is allowed only in unsafe context, we have to use `unsafe` keyword for
@@ -1466,7 +1466,7 @@ namespace SHVDN
 
             if (timeoutStopwatchHasBeenReset)
             {
-                StartTimeoutStopwatchOfExecutingScript();
+                executingScript.StopwatchForTimeout.Start();
             }
         }
 
