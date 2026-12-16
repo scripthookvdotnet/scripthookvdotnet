@@ -1386,23 +1386,6 @@ namespace SHVDN
             }
         }
 
-        private bool ResetTimeoutStopwatchOfExecutingScriptIfScriptWantsToResetWhenCallingANativeFunc()
-        {
-            lock (_lockForFieldsThatFrequentlyWritten)
-            {
-                if (_executingScript == null)
-                {
-                    return false;
-                }
-                if (_executingScript.NativeCallResetsTimeout)
-                {
-                    _executingScript.StopwatchForTimeout.Reset();
-                    return true;
-                }
-
-                return false;
-            }
-        }
         private void ResetTimeoutStopwatchOfExecutingScript()
         {
             lock (_lockForFieldsThatFrequentlyWritten)
