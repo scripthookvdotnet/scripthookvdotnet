@@ -295,6 +295,10 @@ namespace SHVDN
 
             // Attach resolve handler to new domain
             AppDomain.AssemblyResolve += HandleResolve;
+
+            // Initialize Costura manually in order to resolve scripting assemblies correctly.
+            CosturaUtility.Initialize();
+
             AppDomain.UnhandledException += HandleUnhandledException;
 
             // Load API assemblies into this script domain
