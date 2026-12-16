@@ -49,7 +49,8 @@ We encourage you to submit pull requests to contribute directly to the project. 
 2. Make your changes, following the [style guidelines](#style-guidelines).
 3. Ensure your code passes any existing tests.
 4. Write clear and concise commit messages following our [commit guidelines](#commit-guidelines).
-5. Submit a pull request, referencing any related issues.
+5. Use the same format for the pull request title as for commit titles (see [commit guidelines](#commit-guidelines)).
+6. Submit a pull request, referencing any related issues.
 
 We'll review your pull request, provide feedback, and work with you to get it merged.
 
@@ -83,6 +84,8 @@ Older parts of the codebase might not strictly adhere to our .editorconfig. When
 ## Commit Guidelines
 
 We try to follow [Conventional Commits][conventional_commits] with our custom change types and scopes to make it easier to generate changelogs. Write meaningful commit messages to make the project history and release notes more understandable. If the change is significant or complex, please include a commit description providing more details.
+
+The title rules below apply to both commit titles and pull request titles. CI checks the title structure, types, and scopes; the imperative mood and capitalization rules are left to review.
 
 Here's our custom rules Conventional Commits explicitly mention:
 - Descriptions of subject lines, which are substrings after colons in first lines of commit messages, should be written in the imperative mood when they start with verbs.
@@ -125,6 +128,7 @@ The following scopes can be used with parentheses:
 - `api-v2`: for the v2 scripting API module `ScriptHookVDotNet2.dll`
 - `api-v3`: for the v3 scripting API module `ScriptHookVDotNet3.dll`
 - `examples`: for script examples
+- `loader`: for the native loader module
 
 ### Examples
 

@@ -1,0 +1,118 @@
+name: Check commit titles
+
+on:
+  pull_request:
+    types: [ opened, edited, reopened, synchronize ]
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: check-commit-titles-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check commit titles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pull request and commit titles
+        uses: actions/github-script@v8
+        with:
+          script: |
+            // Commit types and whether they require, allow, or forbid scopes.
+            // Keep these rules in sync with CONTRIBUTING.md.
+            const scopePolicies = {
+              feat: 'required',
+              fix: 'required',
+              build: 'optional',
+              ci: 'forbidden',
+              docs: 'optional',
+              refactor: 'optional',
+              perf: 'required',
+              test: 'optional',
+            };
+            const allowedScopes = ['core', 'api-v2', 'api-v3', 'examples', 'loader'];
+
+            function validateTitle(title) {
+              const errors = [];
+              const match = /^([a-z]+)(?:\(([^()]*)\))?(!)?: (.+)$/.exec(title);
+              if (!match) {
+                return ['must match `<type>[(<scope>)]: <description>`'];
+              }
+
+              const [, type, scopeText, , description] = match;
+              const scopePolicy = scopePolicies[type];
+              if (!scopePolicy) {
+                errors.push(`has unknown type \`${type}\`; allowed types are ${Object.keys(scopePolicies).join(', ')}`);
+              }
+
+              let scopes = [];
+              if (scopeText !== undefined) {
+                scopes = scopeText.split(',').map((scope) => scope.trim());
+                if (scopes.some((scope) => scope.length === 0)) {
+                  errors.push('has an empty scope');
+                }
+                for (const scope of scopes) {
+                  if (scope.length > 0 && !allowedScopes.includes(scope)) {
+                    errors.push(`has unknown scope \`${scope}\`; allowed scopes are ${allowedScopes.join(', ')}`);
+                  }
+                }
+              }
+
+              if (scopePolicy === 'required' && scopes.length === 0) {
+                errors.push(`requires a scope for type \`${type}\``);
+              } else if (scopePolicy === 'forbidden' && scopes.length > 0) {
+                errors.push(`forbids scopes for type \`${type}\``);
+              }
+
+              if (description.trim().length === 0) {
+                errors.push('has an empty description');
+              }
+
+              return [...new Set(errors)];
+            }
+
+            const pullRequest = context.payload.pull_request;
+            const errors = [];
+            for (const error of validateTitle(pullRequest.title)) {
+              errors.push(`PR title ${error}`);
+            }
+
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pullRequest.number,
+              per_page: 100,
+            });
+            for (const commit of commits) {
+              // Merge commits are not subject to the title rules.
+              if (commit.parents.length > 1) {
+                continue;
+              }
+              const title = commit.commit.message.split(/\r?\n/, 1)[0];
+              for (const error of validateTitle(title)) {
+                errors.push(`commit ${commit.sha.slice(0, 7)} ${error}`);
+              }
+            }
+
+            if (errors.length === 0) {
+              return;
+            }
+
+            const guidelines = `${pullRequest.base.repo.html_url}/blob/${pullRequest.base.ref}/CONTRIBUTING.md#commit-guidelines`;
+            const message = [
+              'The following titles do not follow the commit guidelines:',
+              ...errors.map((error) => `- ${error}`),
+              '',
+              `See ${guidelines} for the required format and examples.`,
+            ].join('\n');
+
+            await core.summary
+              .addHeading('Invalid titles', 2)
+              .addList(errors)
+              .addLink('Commit guidelines', guidelines)
+              .write();
+            core.setFailed(message);
