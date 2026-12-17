@@ -175,7 +175,7 @@ namespace SHVDN
                 return true;
             }
 
-            Log.WriteToFile(Log.Level.Error,
+            Log.Message(Log.Level.Error, new Log.Options { SuppressLogToConsole = true, },
                 string.Format(
                     "Could not execute the console command \"{0}\". The console is not loaded. " +
                     "You could report this error to the ScriptHookVDotNet's GitHub repository as the error can be " +
