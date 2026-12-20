@@ -25,20 +25,38 @@ static LPVOID GetTlsContext()
     return reinterpret_cast<LPVOID>(__readgsqword(0x58));
 }
 
-static LPVOID GetTlsContextAddrOfGameMainThread()
+static LPVOID EnterMainThreadContext()
 {
     {
-        // lock would take too short time for shared lock to be worth it, use exclusive lock
         std::lock_guard<std::mutex> lock(sGameMainThreadVarsMutex);
-        return sTlsContextAddrOfGameMainThread;
+
+        if (GetCurrentThreadId() == sGameMainThreadId)
+        {
+            return nullptr;
+        }
+
+        LPVOID context = GetTlsContext();
+
+        SetTlsContext(sTlsContextAddrOfGameMainThread);
+
+        return context;
     }
 }
-static DWORD GetGameMainThreadId()
+
+static void ExitMainThreadContext(LPVOID originalContext)
 {
+    if (originalContext == nullptr)
     {
-        std::lock_guard<std::mutex> lock(sGameMainThreadVarsMutex);
-        return sGameMainThreadId;
+        return;
     }
+
+    SetTlsContext(originalContext);
+}
+
+extern "C" __declspec(dllexport) void GetThreadContextFunctions(LPVOID* outEnterMainThreadContextFunc, LPVOID* outExitMainThreadContextFunc)
+{
+    *outEnterMainThreadContextFunc = &EnterMainThreadContext;
+    *outExitMainThreadContextFunc = &ExitMainThreadContext;
 }
 
 #pragma managed(pop)
@@ -47,11 +65,7 @@ static DWORD GetGameMainThreadId()
 
 static void InitializeScriptRuntime()
 {
-    SHVDN::ScriptHookVDotNet::Init(
-        System::IntPtr(reinterpret_cast<void*>(&GetTlsContext)),
-        System::IntPtr(reinterpret_cast<void*>(&SetTlsContext)),
-        System::IntPtr(GetTlsContextAddrOfGameMainThread()),
-        GetGameMainThreadId());
+    SHVDN::ScriptHookVDotNet::Init();
 }
 
 static bool DidScriptRuntimeRequestReload()

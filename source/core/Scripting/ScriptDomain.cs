@@ -82,8 +82,8 @@ namespace SHVDN
         [DllImport("Kernel32.dll")]
         internal static extern bool IsDebuggerPresent();
 
-        [DllImport("kernel32.dll")]
-        private static extern uint GetCurrentThreadId();
+        [DllImport("ScriptHookVDotNet-Loader.asi", EntryPoint = "GetThreadContextFunctions", CallingConvention = CallingConvention.Cdecl)]
+        private static extern unsafe void GetThreadContextFunctions(nint* outEnterMainThreadContextFunc, nint* outExitMainThreadContextFunc);
 
         private static readonly Version s_FirstApiVerThatHasSeparateApiModuleFromAsi = new Version(2, 10, 0, 0);
         private static readonly Version s_FirstVerWhereScriptingAssemblyHasProperVersionInfo = new Version(2, 9, 0, 0);
@@ -119,13 +119,8 @@ namespace SHVDN
         // HashSet takes way more time (like 2x or 3x time) to search, at least for `System.Type`.
         private readonly Type[] _scriptingGtaClassTypesCacheArray = Array.Empty<Type>();
 
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr> _getTlsContext;
-        private unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _setTlsContext;
-
-        private IntPtr _tlsContextOfMainThread;
-        private uint _gameMainThreadIdUnmanaged;
-
-        private bool _areTlsVarsInitialized;
+        private readonly unsafe delegate* unmanaged[Cdecl]<IntPtr> _enterMainThreadContextFunc;
+        private readonly unsafe delegate* unmanaged[Cdecl]<IntPtr, void> _exitMainThreadContextFunc;
 
         // Since `ConcurrentQueue` doesn't have `Clear` method in .NET Framework where the head and tail will be set
         // to a new segment instance, we read `_pinnedStrings` sequentially to dispose pinned strings.
@@ -146,36 +141,6 @@ namespace SHVDN
         /// This is not a unmanaged pointer to a pinned string since this member would not be frequently used.
         /// </remarks>
         private static byte[] s_cellEmailBconByteStr = Encoding.ASCII.GetBytes("CELL_EMAIL_BCON\0");
-
-        internal unsafe void InitTlsStuffForTlsContextSwitch(IntPtr getTlsContextFunc, IntPtr setTlsContextFunc, IntPtr tlsAddr, uint threadId)
-        {
-            _tlsVariablesLock.EnterWriteLock();
-            try
-            {
-                _getTlsContext = (delegate* unmanaged[Cdecl]<IntPtr>)getTlsContextFunc;
-                _setTlsContext = (delegate* unmanaged[Cdecl]<IntPtr, void>)setTlsContextFunc;
-                _tlsContextOfMainThread = tlsAddr;
-                _gameMainThreadIdUnmanaged = threadId;
-                _areTlsVarsInitialized = true;
-            }
-            finally
-            {
-                _tlsVariablesLock.ExitWriteLock();
-            }
-        }
-
-        internal bool IsTlsStuffInitialized()
-        {
-            _tlsVariablesLock.EnterReadLock();
-            try
-            {
-                return _areTlsVarsInitialized;
-            }
-            finally
-            {
-                _tlsVariablesLock.ExitReadLock();
-            }
-        }
 
         internal void InitNativeMemoryMembers()
         {
@@ -300,6 +265,18 @@ namespace SHVDN
             CosturaUtility.Initialize();
 
             AppDomain.UnhandledException += HandleUnhandledException;
+
+            // Get Tls functions to emulate the main thread tls context.
+            unsafe
+            {
+                nint enter = 0;
+                nint exit = 0;
+
+                GetThreadContextFunctions(&enter, &exit);
+
+                _enterMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr>)enter;
+                _exitMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr, void>)exit;
+            }
 
             // Load API assemblies into this script domain
             foreach (string apiPath in Directory.EnumerateFiles(apiBasePath, "ScriptHookVDotNet*.dll", SearchOption.TopDirectoryOnly))
@@ -1093,7 +1070,7 @@ namespace SHVDN
 
             Log.Message(Log.Level.Debug, "Instantiating script ", scriptType.FullName, " ...");
 
-            var script = new Script();
+            var script = new Script { NativeCallResetsTimeout = initOption.NativeCallResetsTimeout, };
             // Keep track of current script, so it can be restored down below
             Script previousScript = null;
 
@@ -1146,8 +1123,6 @@ namespace SHVDN
 
                 return null;
             }
-
-            script.NativeCallResetsTimeout = initOption.NativeCallResetsTimeout;
 
             _rwLock.EnterWriteLock();
             try
@@ -1415,23 +1390,6 @@ namespace SHVDN
             }
         }
 
-        private bool ResetTimeoutStopwatchOfExecutingScriptIfScriptWantsToResetWhenCallingANativeFunc()
-        {
-            lock (_lockForFieldsThatFrequentlyWritten)
-            {
-                if (_executingScript == null)
-                {
-                    return false;
-                }
-                if (_executingScript.NativeCallResetsTimeout)
-                {
-                    _executingScript.StopwatchForTimeout.Reset();
-                    return true;
-                }
-
-                return false;
-            }
-        }
         private void ResetTimeoutStopwatchOfExecutingScript()
         {
             lock (_lockForFieldsThatFrequentlyWritten)
@@ -1465,76 +1423,35 @@ namespace SHVDN
         /// <param name="task">The task to execute.</param>
         public void ExecuteTaskWithGameThreadTlsContext(IScriptTask task, bool forceResetTimeoutStopwatch = false)
         {
-            bool timeoutStopwatchHasBeenReset;
-            if (forceResetTimeoutStopwatch)
+            Script executingScript = ExecutingScript;
+            bool timeoutStopwatchHasBeenReset = false;
+
+            if (executingScript != null)
             {
-                ResetTimeoutStopwatchOfExecutingScript();
-                timeoutStopwatchHasBeenReset = true;
-            }
-            else
-            {
-                timeoutStopwatchHasBeenReset
-                    = ResetTimeoutStopwatchOfExecutingScriptIfScriptWantsToResetWhenCallingANativeFunc();
+                if (forceResetTimeoutStopwatch || executingScript.NativeCallResetsTimeout)
+                {
+                    executingScript.StopwatchForTimeout.Reset();
+                    timeoutStopwatchHasBeenReset = true;
+                }
             }
 
-            // Store the TLS variables to local variables, so we can perform the `IScriptTask` without the lock
-            // and that makes sure the task won't be able to cause a `LockRecursionException` by calling this method
-            // again in the task.
             // Since `delegate* unmanaged` is allowed only in unsafe context, we have to use `unsafe` keyword for
             // the entire block.
             unsafe
             {
-                uint gameMainThreadIdUnmanaged;
-                IntPtr tlsContextOfMainThread;
-                delegate* unmanaged[Cdecl]<IntPtr> getTlsContext;
-                delegate* unmanaged[Cdecl]<IntPtr, void> setTlsContext;
+                IntPtr handle = _enterMainThreadContextFunc();
 
-                #region Read TLS variables with the Lock for Them and Store to Local Variables
-                _tlsVariablesLock.EnterReadLock();
-                try
-                {
-                    gameMainThreadIdUnmanaged = _gameMainThreadIdUnmanaged;
-                    tlsContextOfMainThread = _tlsContextOfMainThread;
-                    getTlsContext = _getTlsContext;
-                    setTlsContext = _setTlsContext;
-                }
-                catch
-                {
-                    // We should abort the method if reading the TLS variables *should* fail, so we can see the error
-                    // in the log when it's predictable.
-                    throw;
-                }
-                finally
-                {
-                    _tlsVariablesLock.ExitReadLock();
-                }
-                #endregion
+                task.Run();
 
-                if (gameMainThreadIdUnmanaged == GetCurrentThreadId())
+                if (handle != IntPtr.Zero)
                 {
-                    // Request came from the main thread of the exe, so can just execute it right away
-                    task.Run();
-                }
-                else
-                {
-                    IntPtr tlsContextOfScriptThread = getTlsContext();
-                    setTlsContext(tlsContextOfMainThread);
-
-                    try
-                    {
-                        task.Run();
-                    }
-                    finally
-                    {
-                        // Need to revert TLS context to the real one of the script thread
-                        setTlsContext(tlsContextOfScriptThread);
-                    }
+                    _exitMainThreadContextFunc(handle);
                 }
             }
 
             if (timeoutStopwatchHasBeenReset)
             {
-                StartTimeoutStopwatchOfExecutingScript();
+                executingScript.StopwatchForTimeout.Start();
             }
         }
 
