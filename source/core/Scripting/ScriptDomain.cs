@@ -106,6 +106,9 @@ namespace SHVDN
         private Script _executingScript = null;
         private readonly List<IntPtr> _pinnedStrings = new();
         private readonly List<Script> _runningScripts = new();
+
+        // Allow `_executingScript` to be non-null when executing console logic so expressions can use Script.Wait() and .Yield().
+        private readonly Script _decalConsoleScript = new Script() { BypassWaitSecurityChecks = true };
         private readonly ConcurrentQueue<IScriptTask> _taskQueue = new();
         // this is only used in the main thread of `ScriptDomain`, so no lock is needed
         private readonly Dictionary<string, int> _scriptInstances = new();
@@ -1528,7 +1531,33 @@ namespace SHVDN
         /// </summary>
         internal void DoTick()
         {
-            ScriptHookVDotNet.Console?.DoTick();
+            Console console = ScriptHookVDotNet.Console;
+
+            if (console != null)
+            {
+                // We want console expressions to use functions that internally use Script.Wait(...) and .Yield().
+                // Therefore, we need a valid `_executingScript`.
+                // Because locks are slow, only assign `_executingScript` when compiling or invoking an expression.
+                if (console.IsProcessingExpression)
+                {
+                    lock (_lockForFieldsThatFrequentlyWritten)
+                    {
+                        _executingScript = _decalConsoleScript;
+                    }
+
+                    console.DoTick();
+
+                    lock (_lockForFieldsThatFrequentlyWritten)
+                    {
+                        _executingScript = null;
+                    }
+                }
+                else
+                {
+                    console.DoTick();
+                }
+            }
+            
 
             // Execute running scripts. Running scripts count should be read every time we execute `DoTick` on a script
             // because a script may instantiate additional script instances. Otherwise, the loop will end up skipping
