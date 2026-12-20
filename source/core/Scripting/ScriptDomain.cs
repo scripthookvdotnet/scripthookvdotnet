@@ -1528,6 +1528,8 @@ namespace SHVDN
         /// </summary>
         internal void DoTick()
         {
+            ScriptHookVDotNet.Console?.DoTick();
+
             // Execute running scripts. Running scripts count should be read every time we execute `DoTick` on a script
             // because a script may instantiate additional script instances. Otherwise, the loop will end up skipping
             // newly instantiated scripts one tick, which is different from how this `DoTick` works in between v3.0.0
