@@ -1,13 +1,16 @@
 name: Check commit titles
 
+# Use pull_request_target so the workflow can manage labels on PRs from forks.
+# It only reads PR metadata through the API and never checks out PR code.
 on:
-  pull_request:
+  pull_request_target:
     types: [ opened, edited, reopened, synchronize ]
     branches: [ main ]
 
 permissions:
   contents: read
-  pull-requests: read
+  issues: write
+  pull-requests: write
 
 concurrency:
   group: check-commit-titles-${{ github.event.pull_request.number }}
@@ -38,12 +41,12 @@ jobs:
 
             function validateTitle(title) {
               const errors = [];
-              const match = /^([a-z]+)(?:\(([^()]*)\))?(!)?: (.+)$/.exec(title);
+              const match = /^([a-z]+)(?:\(([^()]*)\))?(!)?(.*)$/.exec(title);
               if (!match) {
                 return ['must match `<type>[(<scope>)]: <description>`'];
               }
 
-              const [, type, scopeText, , description] = match;
+              const [, type, scopeText, , suffix] = match;
               const scopePolicy = scopePolicies[type];
               if (!scopePolicy) {
                 errors.push(`has unknown type \`${type}\`; allowed types are ${Object.keys(scopePolicies).join(', ')}`);
@@ -68,8 +71,17 @@ jobs:
                 errors.push(`forbids scopes for type \`${type}\``);
               }
 
-              if (description.trim().length === 0) {
-                errors.push('has an empty description');
+              if (!suffix.startsWith(':')) {
+                errors.push('must have a colon after the type or scope');
+              } else {
+                const descriptionText = suffix.slice(1);
+                if (descriptionText.length === 0) {
+                  errors.push('has an empty description');
+                } else if (!descriptionText.startsWith(' ')) {
+                  errors.push('must have a whitespace after the colon');
+                } else if (descriptionText.trim().length === 0) {
+                  errors.push('has an empty description');
+                }
               }
 
               return [...new Set(errors)];
@@ -98,9 +110,30 @@ jobs:
               }
             }
 
+            const invalidLabel = 'invalid-pr-format';
+
             if (errors.length === 0) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pullRequest.number,
+                  name: invalidLabel,
+                });
+              } catch (error) {
+                if (error.status !== 404) {
+                  throw error;
+                }
+              }
               return;
             }
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pullRequest.number,
+              labels: [invalidLabel],
+            });
 
             const guidelines = `${pullRequest.base.repo.html_url}/blob/${pullRequest.base.ref}/CONTRIBUTING.md#commit-guidelines`;
             const message = [
