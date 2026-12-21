@@ -1060,6 +1060,8 @@ namespace SHVDN
             {
                 // While very unlikely, it can happen that the compiler preset is still being created on another thread.
                 // Give it some extra time and log a failure otherwise.
+                // Starts it again if an earlier attempt failed
+                ConsoleCompilerPreset.TryCreateOnNewThread();
                 SpinWait.SpinUntil(() => ConsoleCompilerPreset.Instance != null, 5000);
 
                 if (ConsoleCompilerPreset.Instance == null)

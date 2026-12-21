@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -49,9 +50,20 @@ namespace SHVDN.Compiler.Presets
 
             var thread = new Thread(() =>
             {
-                lock (CompilerLock.SyncRoot)
+                // An exception escaping this thread would terminate the game, so log it instead
+                try
                 {
-                    Instance = new ConsoleCompilerPreset();
+                    lock (CompilerLock.SyncRoot)
+                    {
+                        Instance = new ConsoleCompilerPreset();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Message(Log.Level.Error, "Failed to create the compiler for console expressions: ", ex.ToString());
+
+                    // Allow another attempt on the next console input
+                    Interlocked.Exchange(ref s_initializationStarted, 0);
                 }
             })
             {
