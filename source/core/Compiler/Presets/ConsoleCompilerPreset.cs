@@ -49,7 +49,10 @@ namespace SHVDN.Compiler.Presets
 
             var thread = new Thread(() =>
             {
-                Instance = new ConsoleCompilerPreset();
+                lock (CompilerLock.SyncRoot)
+                {
+                    Instance = new ConsoleCompilerPreset();
+                }
             })
             {
                 IsBackground = true

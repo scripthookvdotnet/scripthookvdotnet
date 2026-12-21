@@ -1076,7 +1076,11 @@ namespace SHVDN
 
                 string source = string.Format(Template, capturedInput);
 
-                CompilerResult result = CodeCompiler.CompileToAssembly(ConsoleCompilerPreset.Instance, source);
+                CompilerResult result;
+                lock (CompilerLock.SyncRoot)
+                {
+                    result = CodeCompiler.CompileToAssembly(ConsoleCompilerPreset.Instance, source);
+                }
 
                 if (!result.HasErrors)
                 {
