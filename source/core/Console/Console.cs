@@ -1060,10 +1060,7 @@ namespace SHVDN
             {
                 // While very unlikely, it can happen that the compiler preset is still being created on another thread.
                 // Give it some extra time and log a failure otherwise.
-                int timeoutEnd = Environment.TickCount + 5000;
-                
-                while (ConsoleCompilerPreset.Instance == null && timeoutEnd < Environment.TickCount)
-                { }
+                SpinWait.SpinUntil(() => ConsoleCompilerPreset.Instance != null, 5000);
 
                 if (ConsoleCompilerPreset.Instance == null)
                 {
