@@ -815,6 +815,18 @@ namespace SHVDN
                 CPlayerInfoSwimSpeedMultiplierOffset = *(int*)(address + 0xD);
             }
 
+            address = MemScanner.FindPatternBmh("\x74\x0C\xC6\x05\x00\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x48\x83\xC4\x28\xC3", "xxxx????xx????xxxxx");
+            if(address != null)
+            {
+                s_subtitleMessageTextAddress = new IntPtr(Rel32(address, 0x4, instructionTail: 5));
+            }
+
+            address = MemScanner.FindPatternBmh("\x48\x8D\x15\x00\x00\x00\x00\x48\x69\xC9\x58\x02\x00\x00\x38\x04\x11", "xxx????xxxxxxxxxx");
+            if(address != null)
+            {
+                s_helpMessageTextArrAddress = new IntPtr(Rel32(address, 0x03));
+            }
+
             // Nopping this enables to spawn some drawable objects without a dedicated collision (e.g. prop_fan_palm_01a)
             address = MemScanner.FindPatternBmh("\x74\x00\x00\x00\x00\x74\x00\xe8\x00\x00\x00\x00\x48\x85\xc0\x75\x00\x38\x00\x00\x0f\x84\x00\x00\x00\x00\x48\x8d\x4d\x00\xe8\x00\x00\x00\x00\x66\x89\x45\x00\x8b\x45\x00\x8b\xc8\x33\x4d", "x????x?x????xxxx?x??xx????xxx?x????xxx?xx?xxxx");
             if (address != null)
@@ -4144,7 +4156,7 @@ namespace SHVDN
 
         public static int[] GetVehicleHandles(int[] modelHashes = null)
         {
-            if (*NativeMemory.s_vehiclePoolAddress == 0)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(NativeMemory.s_vehiclePoolAddress))
             {
                 return Array.Empty<int>();
             }
@@ -4159,7 +4171,7 @@ namespace SHVDN
 
         public static int[] GetVehicleHandles(FVector3 position, float radius, int[] modelHashes = null)
         {
-            if (*NativeMemory.s_vehiclePoolAddress == 0)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(NativeMemory.s_vehiclePoolAddress))
             {
                 return Array.Empty<int>();
             }
@@ -4273,13 +4285,12 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
@@ -4288,13 +4299,12 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr, int[] modelHashes)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool, modelHashes);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
@@ -4303,17 +4313,21 @@ namespace SHVDN
 
         private static int[] GetGuidsInFwBasePool(ulong* ptrOfPoolPtr, FVector3 position, float radius, int[] modelHashes = null)
         {
-            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
-
-            if (fwBasePool == IntPtr.Zero)
+            if (IsPtrToPtrNullOrDereferencedPtrNull(ptrOfPoolPtr))
             {
                 return Array.Empty<int>();
             }
 
+            var fwBasePool = new IntPtr((FwBasePool*)(*ptrOfPoolPtr));
             var task = new FwScriptGuidPoolTask(PoolType.Generic, fwBasePool, position, radius * radius, modelHashes);
             ScriptDomain.CurrentDomain.ExecuteTaskWithGameThreadTlsContext(task);
 
             return task.ResultHandles;
+        }
+
+        private static bool IsPtrToPtrNullOrDereferencedPtrNull(ulong* ptrToPtr)
+        {
+            return ptrToPtr == null || *ptrToPtr == 0;
         }
 
         public static int[] GetBuildingHandles()
@@ -5235,6 +5249,9 @@ namespace SHVDN
 
         private static readonly int* s_radarZoomValueAddress;
 
+        private static readonly IntPtr s_subtitleMessageTextAddress;
+        private static readonly IntPtr s_helpMessageTextArrAddress;
+
         // We should not add a write field for this, we can just use SET_RADAR_ZOOM,
         // which also performs some other checks and sets more values.
         public static int RadarZoomValue
@@ -5255,6 +5272,39 @@ namespace SHVDN
                 // The value has been 100 in b427 and b3586.
                 return (*s_radarZoomValueAddress) - 100;
             }
+        }
+
+        public static string SubtitleMessageText
+        {
+            get
+            {
+                if (s_subtitleMessageTextAddress == IntPtr.Zero)
+                {
+                    return string.Empty;
+                }
+
+                return MemDataMarshal.ReadString(s_subtitleMessageTextAddress);
+            }
+        }
+
+        public static string GetHelpMessageText(int index)
+        {
+            // Has not changed in any version.
+            // Could also be retrieved from the same signature
+            // used for s_helpMessageTextArrAddress
+            const int ElementSize = 0x258;
+
+            if (s_helpMessageTextArrAddress == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+
+            if(index < 0 || index >= 3)
+            {
+                return string.Empty;
+            }
+
+            return MemDataMarshal.ReadString(s_helpMessageTextArrAddress + index * ElementSize);
         }
 
         #endregion

@@ -28,7 +28,7 @@ namespace SHVDN
         public static ScriptDomain Domain { get; private set; }
             = ScriptDomain.CurrentDomain;
 
-        public static void Init(IntPtr getTlsContextFunc, IntPtr setTlsContextFunc, IntPtr gameThreadTlsContext, uint gameThreadId)
+        public static void Init()
         {
             ScriptDomain domain = null;
             Console console = null;
@@ -78,9 +78,6 @@ namespace SHVDN
             }
 
             domain.ScriptTimeoutThreshold = Ini.ScriptTimeoutThreshold;
-
-            // Set functions for Thread Local Storage (TLS), so scripts can do tasks that need variables in the TLS of the main thread in their script thread
-            domain.InitTlsStuffForTlsContextSwitch(getTlsContextFunc, setTlsContextFunc, gameThreadTlsContext, gameThreadId);
 
             // Initialize and scan memory at a predictable point
             domain.InitNativeMemoryMembers();
@@ -148,11 +145,8 @@ namespace SHVDN
             // Also prevent from the keyboard thread reading stale values such as key bindings.
             lock (s_variablesLockForMainDomain)
             {
-                ScriptDomain scriptDomain = Domain;
-
-                // If the TLS stuff is not initialized, the console or some script can call a native function without swapping
-                // TLS address, leading the whole process to crash
-                if (scriptDomain == null || !scriptDomain.IsTlsStuffInitialized())
+                // If the script domain is not ready, we cannot safely handle any events.
+                if (Domain == null)
                 {
                     return;
                 }

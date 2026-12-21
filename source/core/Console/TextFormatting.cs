@@ -4,6 +4,7 @@
 //
 
 using System.Collections.Generic;
+using System.Drawing;
 using System.Text;
 
 namespace SHVDN
@@ -43,6 +44,11 @@ namespace SHVDN
             return *(float*)NativeFunc.Invoke(0x85F061DA64ED2F67 /* END_TEXT_COMMAND_GET_SCREEN_WIDTH_OF_DISPLAY_TEXT */, true);
         }
 
+        public static int GetTextPixelWidth(string text)
+        {
+            return (int)(GetTextLength(text) * 1280);
+        }
+
         public static float GetMarginLength()
         {
             float len1 = GetTextLength("A");
@@ -74,6 +80,11 @@ namespace SHVDN
             }
 
             return prefix;
+        }
+
+        public static unsafe void SetSecondScriptVariableHudColor(Color color)
+        {
+            NativeFunc.Invoke(0x16A304E6CB2BFAB9 /* SET_SECOND_SCRIPT_VARIABLE_HUD_COLOUR */, color.R, color.G, color.B, color.A);
         }
     }
 }
