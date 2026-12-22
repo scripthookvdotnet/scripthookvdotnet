@@ -435,6 +435,15 @@ namespace SHVDN
         /// <returns><see langword="true" /> on success, <see langword="false" /> otherwise</returns>
         private bool LoadScriptsFromSource(string filename)
         {
+            // See `CompilerLock`: the console compiler preset may be created on another thread at the same time
+            lock (CompilerLock.SyncRoot)
+            {
+                return LoadScriptsFromSourceUnsynchronized(filename);
+            }
+        }
+
+        private bool LoadScriptsFromSourceUnsynchronized(string filename)
+        {
             string extension = Path.GetExtension(filename);
 
             CompilerPreset compilerPreset;

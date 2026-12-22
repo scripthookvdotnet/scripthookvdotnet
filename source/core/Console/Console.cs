@@ -1060,10 +1060,9 @@ namespace SHVDN
             {
                 // While very unlikely, it can happen that the compiler preset is still being created on another thread.
                 // Give it some extra time and log a failure otherwise.
-                int timeoutEnd = Environment.TickCount + 5000;
-                
-                while (ConsoleCompilerPreset.Instance == null && timeoutEnd < Environment.TickCount)
-                { }
+                // Starts it again if an earlier attempt failed
+                ConsoleCompilerPreset.TryCreateOnNewThread();
+                SpinWait.SpinUntil(() => ConsoleCompilerPreset.Instance != null, 5000);
 
                 if (ConsoleCompilerPreset.Instance == null)
                 {
@@ -1079,7 +1078,11 @@ namespace SHVDN
 
                 string source = string.Format(Template, capturedInput);
 
-                CompilerResult result = CodeCompiler.CompileToAssembly(ConsoleCompilerPreset.Instance, source);
+                CompilerResult result;
+                lock (CompilerLock.SyncRoot)
+                {
+                    result = CodeCompiler.CompileToAssembly(ConsoleCompilerPreset.Instance, source);
+                }
 
                 if (!result.HasErrors)
                 {
