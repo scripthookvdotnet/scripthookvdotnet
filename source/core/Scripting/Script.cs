@@ -225,6 +225,11 @@ namespace SHVDN
         public bool IsUsingThread => _thread != null;
 
         /// <summary>
+        /// Gets a value that indicates whether this script can wait.
+        /// </summary>
+        public bool CanWait => BypassWaitSecurityChecks || (IsRunning && IsUsingThread);
+
+        /// <summary>
         /// An event that is raised every tick of the script.
         /// </summary>
         public event EventHandler Tick;
@@ -336,6 +341,11 @@ namespace SHVDN
         }
 
         internal bool NativeCallResetsTimeout { get; init; }
+
+        internal bool BypassWaitSecurityChecks { get; init; }
+
+        // The longest timeout in the v3 api is 250ms.
+        internal const int MaxAllowedTimeoutForBypass = 1000;
 
         /// <summary>
         /// The main execution logic of all scripts.
@@ -505,6 +515,16 @@ namespace SHVDN
         /// <param name="ms">The duration in milliseconds to pause.</param>
         public void Wait(int ms)
         {
+            // Console expressions run on the main thread,
+            // we do not want some executed function to block the main thread for too long.
+            if (BypassWaitSecurityChecks)
+            {
+                if (ms > MaxAllowedTimeoutForBypass)
+                {
+                    throw new InvalidOperationException($"Illegal call to `Script.Wait()` with excessive duration. Timeout is limited to {MaxAllowedTimeoutForBypass} ms.");
+                }
+            }
+
             if (IsUsingThread)
             {
                 Stopwatch sw = new Stopwatch();

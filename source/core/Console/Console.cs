@@ -187,6 +187,11 @@ namespace SHVDN
         }
 
         /// <summary>
+        /// Gets a value that indicates whether the console is compiling or invoking an expression.
+        /// </summary>
+        public bool IsProcessingExpression => _compilerTask != null;
+
+        /// <summary>
         /// Gets or sets the command history. This is used to avoid losing the command history on SHVDN reloading.
         /// </summary>
         public List<string> CommandHistory { get; set; }

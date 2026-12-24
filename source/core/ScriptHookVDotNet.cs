@@ -134,7 +134,6 @@ namespace SHVDN
         {
             lock (s_variablesLockForMainDomain)
             {
-                Console?.DoTick();
                 Domain?.DoTick();
             }
         }

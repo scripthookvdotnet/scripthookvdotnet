@@ -265,7 +265,7 @@ namespace GTA
         public static void Wait(int ms)
         {
             SHVDN.Script script = SHVDN.ScriptDomain.ExecutingScript;
-            if (script == null || !script.IsRunning || !script.IsUsingThread)
+            if (script == null || !script.CanWait)
             {
                 ThrowHelper.ThrowInvalidOperationException("Illegal call to 'Script.Wait()' outside main loop!");
             }
