@@ -25,14 +25,6 @@ namespace SHVDN
 {
     public sealed class ScriptDomain : MarshalByRefObject, IDisposable
     {
-        private int _reloadRequested;
-
-        internal bool DidRequestReloadResetFlag
-        {
-            get => Interlocked.Exchange(ref _reloadRequested, 0) != 0;
-            set => Interlocked.Exchange(ref _reloadRequested, value ? 1 : 0);
-        }
-
         internal sealed class ScriptAssemblyInfo
         {
             public Assembly Assembly { get; }

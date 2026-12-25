@@ -18,6 +18,9 @@ namespace SHVDN.Interop
         [DllImport(AssemblyName, EntryPoint = "GetThreadContextFunctions", CallingConvention = CallingConvention.Cdecl)]
         private static extern unsafe void GetThreadContextFunctions(nint* outEnterMainThreadContextFunc, nint* outExitMainThreadContextFunc);
 
+        [DllImport(AssemblyName, EntryPoint = "Reload", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void Reload();
+
         /// <summary>
         /// Retrieves two delegates from our loader assembly allowing us to spoof the tls context of any thread to match the game main thread.
         /// </summary>
@@ -33,5 +36,10 @@ namespace SHVDN.Interop
             outEnterContextDelegate = (delegate* unmanaged[Cdecl]<IntPtr>)enter;
             outExitContextDelegate = (delegate* unmanaged[Cdecl]<IntPtr, void>)exit;
         }
+
+        /// <summary>
+        /// Signals our loader assembly that the runtime should be reloaded next tick.
+        /// </summary>
+        public static void ForceReloadNextTick() => Reload();
     }
 }

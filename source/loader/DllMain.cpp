@@ -9,6 +9,8 @@
 #include <atomic>
 #include <mutex>
 
+#define DLLEXPORT extern "C" __declspec(dllexport)
+
 LPVOID sTlsContextAddrOfGameMainThread = nullptr;
 DWORD sGameMainThreadId = 0;
 std::mutex sGameMainThreadVarsMutex;
@@ -53,10 +55,15 @@ static void ExitMainThreadContext(LPVOID originalContext)
     SetTlsContext(originalContext);
 }
 
-extern "C" __declspec(dllexport) void GetThreadContextFunctions(LPVOID* outEnterMainThreadContextFunc, LPVOID* outExitMainThreadContextFunc)
+DLLEXPORT void GetThreadContextFunctions(LPVOID* outEnterMainThreadContextFunc, LPVOID* outExitMainThreadContextFunc)
 {
     *outEnterMainThreadContextFunc = &EnterMainThreadContext;
     *outExitMainThreadContextFunc = &ExitMainThreadContext;
+}
+
+DLLEXPORT void Reload()
+{
+    sScriptDomainRequestedToReload.store(true, std::memory_order_acq_rel);
 }
 
 #pragma managed(pop)
@@ -66,12 +73,6 @@ extern "C" __declspec(dllexport) void GetThreadContextFunctions(LPVOID* outEnter
 static void InitializeScriptRuntime()
 {
     SHVDN::ScriptHookVDotNet::Init();
-}
-
-static bool DidScriptRuntimeRequestReload()
-{
-    const bool managedReloadRequested = SHVDN::SharedVariables::DidRequestReloadResetFlag;
-    return sScriptDomainRequestedToReload.exchange(false, std::memory_order_acq_rel) || managedReloadRequested;
 }
 
 static void TickScriptRuntime()
@@ -130,7 +131,7 @@ static DWORD ClrThreadProc(LPVOID lparam)
 
         // ScriptHookV's script fibers will be executed in the main thread, so we assume this code won't have trouble
         // exiting the loop after letting the main fiber execute
-        while (!DidScriptRuntimeRequestReload() && !sClrThreadRequestedToExit.load(std::memory_order_relaxed)) {
+        while (!sScriptDomainRequestedToReload.exchange(false, std::memory_order_acq_rel) && !sClrThreadRequestedToExit.load(std::memory_order_relaxed)) {
             TickScriptRuntime();
 
             SetEvent(hClrWaitEvent.load(std::memory_order_relaxed));
