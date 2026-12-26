@@ -16,10 +16,8 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{B2933D8F-F922-40BD-BB70-18622A81AB8F}</ProjectGuid>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
     <WindowsTargetPlatformVersion Condition="'$(VisualStudioVersion)'&gt;='16.0'">10.0</WindowsTargetPlatformVersion>
-    <Keyword>ManagedCProj</Keyword>
     <RootNamespace>SHVDN</RootNamespace>
     <ProjectName>ScriptHookVDotNet Loader</ProjectName>
   </PropertyGroup>
@@ -33,7 +31,6 @@
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)intermediate\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
     <CharacterSet>Unicode</CharacterSet>
-    <CLRSupport>true</CLRSupport>
   </PropertyGroup>
   <!-- Specific configuration settings -->
   <PropertyGroup Label="Configuration" Condition="'$(Configuration)'=='Debug'">
@@ -77,7 +74,6 @@
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -95,44 +91,20 @@
       <Command>$(SolutionDir)tools\NativeGen.exe https://github.com/alloc8or/gta5-nativedb-data/blob/master/natives.json?raw=true source\scripting_v3\GTA.Native\NativeHashes.cs</Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
-  <!-- This schema is only provided as a property page schema for the IDE -->
-  <!-- You can change C# build options without this property page schema -->
-  <ItemGroup>
-    <PropertyPageSchema Include="$(MSBuildThisFileDirectory)\ProjectSchema.xml" />
-  </ItemGroup>
   <!-- Assembly references and source files -->
   <ItemGroup>
-    <Reference Include="System" />
-    <Reference Include="System.Core" />
-    <Reference Include="System.Drawing" />
-    <Reference Include="System.Windows.Forms" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="AssemblyInfo.cpp" />
+    <ClCompile Include="CLRHost.cpp" />
     <ClCompile Include="DllMain.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="CLRHost.h" />
+    <ClInclude Include="exports.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ScriptHookVDotNet.rc" />
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\core\ScriptHookVDotNet.csproj">
-      <Project>{468A6996-7EA6-4BE3-BC32-169A4484C19B}</Project>
-      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
-      <Private>true</Private>
-    </ProjectReference>
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <!-- Make resolved managed project outputs available to explicit #using directives. -->
-  <Target Name="AddManagedReferenceSearchPaths" BeforeTargets="ClCompile" DependsOnTargets="ResolveReferences">
-    <ItemGroup>
-      <ClCompile>
-        <AdditionalUsingDirectories>@(ReferencePath->'%(RootDir)%(Directory)');%(ClCompile.AdditionalUsingDirectories)</AdditionalUsingDirectories>
-      </ClCompile>
-    </ItemGroup>
-  </Target>
   <!-- Verify SDK files exist before generating anything -->
   <Target Name="VerifySDKFiles" BeforeTargets="BeforeBuildGenerateSources">
     <ItemGroup>

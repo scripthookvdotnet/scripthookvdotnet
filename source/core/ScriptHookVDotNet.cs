@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using SHVDN.Interop;
 
 namespace SHVDN
 {
@@ -27,6 +28,23 @@ namespace SHVDN
 
         public static ScriptDomain Domain { get; private set; }
             = ScriptDomain.CurrentDomain;
+
+        /// <summary>
+        /// The assembly entry point called by our loader.
+        /// </summary>
+        public static int EntryPoint(string arg)
+        {
+            try
+            {
+                ScriptHookVDotNetLoader.RegisterRuntime();
+            }
+            catch
+            {
+                return -1;
+            }
+
+            return 0;
+        }
 
         public static void Init()
         {
@@ -139,7 +157,7 @@ namespace SHVDN
             }
         }
 
-        public static void KeyboardMessage(ulong keycode, bool keydown, bool ctrl, bool shift, bool alt)
+        public static void KeyboardMessage(uint keycode, bool keydown, bool ctrl, bool shift, bool alt)
         {
             // Filter out invalid key codes
             if (keycode <= 0 || keycode >= 256)

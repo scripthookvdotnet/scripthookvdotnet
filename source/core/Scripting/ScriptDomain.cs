@@ -19,19 +19,12 @@ using System.Windows.Forms;
 using Microsoft.CodeAnalysis;
 using SHVDN.Compiler;
 using SHVDN.Compiler.Presets;
+using SHVDN.Interop;
 
 namespace SHVDN
 {
     public sealed class ScriptDomain : MarshalByRefObject, IDisposable
     {
-        private int _reloadRequested;
-
-        internal bool DidRequestReloadResetFlag
-        {
-            get => Interlocked.Exchange(ref _reloadRequested, 0) != 0;
-            set => Interlocked.Exchange(ref _reloadRequested, value ? 1 : 0);
-        }
-
         internal sealed class ScriptAssemblyInfo
         {
             public Assembly Assembly { get; }
@@ -81,10 +74,6 @@ namespace SHVDN
         [SuppressUnmanagedCodeSecurity]
         [DllImport("Kernel32.dll")]
         internal static extern bool IsDebuggerPresent();
-
-        [DllImport("ScriptHookVDotNet-Loader.asi", EntryPoint = "GetThreadContextFunctions", CallingConvention = CallingConvention.Cdecl)]
-        private static extern unsafe void GetThreadContextFunctions(nint* outEnterMainThreadContextFunc, nint* outExitMainThreadContextFunc);
-
         private static readonly Version s_FirstApiVerThatHasSeparateApiModuleFromAsi = new Version(2, 10, 0, 0);
         private static readonly Version s_FirstVerWhereScriptingAssemblyHasProperVersionInfo = new Version(2, 9, 0, 0);
         private static readonly Version s_LastVerWhereScriptingAssemblyDoesNotHaveProperVersionInfo = new Version(2, 8, 0, 0);
@@ -269,13 +258,7 @@ namespace SHVDN
             // Get Tls functions to emulate the main thread tls context.
             unsafe
             {
-                nint enter = 0;
-                nint exit = 0;
-
-                GetThreadContextFunctions(&enter, &exit);
-
-                _enterMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr>)enter;
-                _exitMainThreadContextFunc = (delegate* unmanaged[Cdecl]<IntPtr, void>)exit;
+                ScriptHookVDotNetLoader.GetThreadContextDelegates(out _enterMainThreadContextFunc, out _exitMainThreadContextFunc);
             }
 
             // Load API assemblies into this script domain

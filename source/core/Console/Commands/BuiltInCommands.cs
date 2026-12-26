@@ -4,6 +4,7 @@
 //
 
 using System.IO;
+using SHVDN.Interop;
 
 namespace SHVDN
 {
@@ -58,8 +59,7 @@ namespace SHVDN
 
             console.Print(Log.Level.Info, "~y~Reloading ...");
 
-            // Force a reload on next tick
-            SharedVariables.DidRequestReloadResetFlag = true;
+            ScriptHookVDotNetLoader.ForceReloadNextTick();
         }
 
         [ConsoleCommand("Load scripts from a file")]
