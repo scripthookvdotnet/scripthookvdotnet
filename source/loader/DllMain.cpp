@@ -3,13 +3,17 @@
  * License: https://github.com/scripthookvdotnet/scripthookvdotnet#license
  */
 
-#pragma managed(push, off)
-
 #include <Windows.h>
 #include <atomic>
 #include <mutex>
+#include <Main.h>
+#include <fstream>
+#include "CLRHost.h"
 
 #define DLLEXPORT extern "C" __declspec(dllexport)
+
+typedef void(__cdecl* VoidFunc)();
+typedef void(__cdecl* KeyboardFunc)(unsigned int keycode, bool keydown, bool ctrl, bool shift, bool alt);
 
 LPVOID sTlsContextAddrOfGameMainThread = nullptr;
 DWORD sGameMainThreadId = 0;
@@ -66,76 +70,49 @@ DLLEXPORT void Reload()
     sScriptDomainRequestedToReload.store(true, std::memory_order_acq_rel);
 }
 
-#pragma managed(pop)
-
-#using "ScriptHookVDotNet.dll"
-
-static void InitializeScriptRuntime()
-{
-    SHVDN::ScriptHookVDotNet::Init();
-}
-
-static void TickScriptRuntime()
-{
-    SHVDN::ScriptHookVDotNet::Tick();
-}
-
-static void DispatchScriptKeyboardMessage(DWORD key, bool keydown, bool ctrl, bool shift, bool alt)
-{
-    SHVDN::ScriptHookVDotNet::KeyboardMessage(key, keydown, ctrl, shift, alt);
-}
-// This is needed to match `_tls_index` of .NET CLR dlls, which are loaded by the OS loader (if we understand
-// correctly), in between our .NET threads and the game's main logic thread. If they mismatch, we would have to change
-// those in our .NET threads to that in for the game's main logic thread to avoid the game crashing every time we do
-// something that needs game's thread local variables, which is more tedious.
-static int EmptyClrMethodForEagerClrDllLoading()
-{
-    return 1;
-}
-
-#pragma unmanaged
-
-#include <Main.h>
-
 std::atomic<HANDLE> hClrThread;
 std::atomic<HANDLE> hClrWaitEvent{ nullptr };
 std::atomic<HANDLE> hClrContinueEvent{ nullptr };
 
+std::atomic_bool sClrInitialized(false);
 std::atomic_bool sClrEventsInitialized(false);
+
 // synchronization with event objects would cause a deadlock or timeout (for executing longer than 2 seconds)
 // in DllMain, so use a bool variable to tell procedures that the asi wants to get freed
 // use `atomic_bool` to avoid unnecessary optimization
 std::atomic_bool sClrThreadRequestedToExit(false);
 
-int sTempValForEagerClrDllLoading = 0;
-
 // A procedure that is supposed to be run in a dedicated thread for so a cached stack limit in .NET runtime won't panic for
 // (false) stack overflow that can be caused by running managed code in a custom fiber (with a custom fiber data in other words)
 static DWORD ClrThreadProc(LPVOID lparam)
 {
-    // Eagerly load CLR DLLs, so the game won't crash when we try to swap TLS address by making `_tls_index` of .NET
-    // CLR dlls match in between our .NET threads and the game's main logic thread.
-    sTempValForEagerClrDllLoading = EmptyClrMethodForEagerClrDllLoading();
-
-    while (!sClrEventsInitialized.load(std::memory_order_acquire)) {
-        // We want to give up our time slice of this thread but don't want to busy wait at all if not the all events
-        // are initialized, so sleep at least 1 tick per test
-        Sleep(1);
+    if (!CLRHost::Startup())
+    {
+        return 1;
     }
 
-    // DllMain gets called before ScriptHookV starts script fibers, so wait until getting signaled by ScriptMain
-    WaitForSingleObject(hClrContinueEvent.load(std::memory_order_relaxed), INFINITE);
+    sClrInitialized.store(true, std::memory_order_release);
 
-    while (!sClrThreadRequestedToExit.load(std::memory_order_relaxed)) {
-        InitializeScriptRuntime();
+    while (!sClrEventsInitialized.load(std::memory_order_acquire))
+        Sleep(1);
 
-        // ScriptHookV's script fibers will be executed in the main thread, so we assume this code won't have trouble
-        // exiting the loop after letting the main fiber execute
-        while (!sScriptDomainRequestedToReload.exchange(false, std::memory_order_acq_rel) && !sClrThreadRequestedToExit.load(std::memory_order_relaxed)) {
-            TickScriptRuntime();
+    WaitForSingleObject(hClrContinueEvent.load(), INFINITE);
 
-            SetEvent(hClrWaitEvent.load(std::memory_order_relaxed));
-            WaitForSingleObject(hClrContinueEvent.load(std::memory_order_relaxed), INFINITE);
+    while (!sClrThreadRequestedToExit.load())
+    {
+        CLRHost::DoInit();
+
+        while (!sScriptDomainRequestedToReload.exchange(false) &&
+            !sClrThreadRequestedToExit.load())
+        {
+            CLRHost::DoTick();
+
+            SetEvent(hClrWaitEvent.load());
+
+            WaitForSingleObject(
+                hClrContinueEvent.load(),
+                INFINITE
+            );
         }
     }
 
@@ -199,11 +176,11 @@ static void ScriptKeyboardMessage(DWORD key, WORD repeats, BYTE scanCode, BOOL i
         return;
     }
 
-    DispatchScriptKeyboardMessage(
+    CLRHost::DoKeyboard(
         key,
         !isUpNow,
         (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0,
-        (GetAsyncKeyState(VK_SHIFT  ) & 0x8000) != 0,
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
         isWithAlt != FALSE);
 }
 
@@ -234,21 +211,21 @@ BOOL WINAPI DllMain(HMODULE hModule, DWORD fdwReason, LPVOID lpvReserved)
         hClrThread.store(CreateThread(NULL, NULL, ClrThreadProc, NULL, NULL, NULL), std::memory_order_release);
         break;
     case DLL_PROCESS_DETACH:
-        sClrThreadRequestedToExit.store(true, std::memory_order_relaxed);
+        sClrThreadRequestedToExit.store(true, std::memory_order_release);
+        sClrInitialized.store(false, std::memory_order_release);
 
-        // Gracefully let the CLR thread procedure and the script fiber exit (CloseHandle does not set events)
-        // Probably these calls do not wake up ClrThreadProc however
+        if (lpvReserved != nullptr)
+        {
+            break;
+        }
+
         SetEvent(hClrContinueEvent.load(std::memory_order_relaxed));
         SetEvent(hClrWaitEvent.load(std::memory_order_relaxed));
 
-        // Cleanup events and thread handles so the exe can exit
-        CloseHandle(hClrContinueEvent.load(std::memory_order_relaxed));
-        CloseHandle(hClrWaitEvent.load(std::memory_order_relaxed));
-        CloseHandle(hClrThread.load(std::memory_order_relaxed));
-        // Unregister ScriptHookVDotNet native script
-        scriptUnregister(hModule);
-        // Unregister handler for keyboard messages
         keyboardHandlerUnregister(ScriptKeyboardMessage);
+
+        scriptUnregister(hModule);
+
         break;
     }
 
